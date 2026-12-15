@@ -224,6 +224,26 @@ const CajaRepository = {
         ]);
       }
 
+      // 7. Neto declarado por el usuario. Es el que vale en el historial; la
+      //    descripción guarda el del sistema y la diferencia, para auditar
+      if (typeof datos.netoDeclarado === 'number' && isFinite(datos.netoDeclarado)) {
+        const netoSist = Number(datos.netoSistema);
+        const dif = isFinite(netoSist) ? datos.netoDeclarado - netoSist : 0;
+        registros.push([
+          idActual++,
+          fecha,
+          sesionId,
+          'NETO_DECLARADO',
+          isFinite(netoSist)
+            ? 'Neto declarado (sistema ' + Math.round(netoSist) + ', diferencia ' + Math.round(dif) + ')'
+            : 'Neto declarado',
+          datos.netoDeclarado,
+          usuario,
+          timestamp,
+          JSON.stringify({ netoSistema: isFinite(netoSist) ? netoSist : null, diferencia: dif })
+        ]);
+      }
+
       // Insertar todos los registros en un solo setValues (evita N appendRow)
       if (registros.length > 0) {
         conRetry(() => {
@@ -274,6 +294,7 @@ const CajaRepository = {
     let totalIngresos = 0;
     let totalCobranzas = 0;
     let totalFiados = 0;
+    let netoDeclarado = null;
 
     for (const reg of registros) {
       const tipo = String(reg[3] || '');
@@ -292,9 +313,12 @@ const CajaRepository = {
         totalCobranzas += monto;
       } else if (tipo === CONFIG.TIPOS_CAJA.FIADO_DIA) {
         totalFiados += monto;
+      } else if (tipo === 'NETO_DECLARADO') {
+        netoDeclarado = Number(monto);
       }
     }
 
+    const netoSistema = totalEfectivo - totalProveedores - totalGastos + totalIngresos;
     return {
       efectivo: totalEfectivo,
       proveedores: totalProveedores,
@@ -302,7 +326,11 @@ const CajaRepository = {
       ingresos: totalIngresos,
       cobranzas: totalCobranzas,
       fiados: totalFiados,
-      neto: totalEfectivo - totalProveedores - totalGastos + totalIngresos
+      netoSistema: netoSistema,
+      netoDeclarado: netoDeclarado,
+      diferencia: netoDeclarado === null ? 0 : netoDeclarado - netoSistema,
+      // El neto que vale es el que declaró el usuario, si lo hay
+      neto: netoDeclarado === null ? netoSistema : netoDeclarado
     };
   },
 
@@ -355,6 +383,7 @@ const CajaRepository = {
         ingresos: 0
       };
 
+      let netoDeclarado = null;
       for (const reg of sesion.registros) {
         const tipoBase = String(reg.tipo || '').split('::')[0];
         if (tipoBase.startsWith('BILLETE_') || tipoBase.startsWith('MONEDA_')) {
@@ -365,10 +394,17 @@ const CajaRepository = {
           sesion.totales.gastos += Math.abs(reg.monto);
         } else if (reg.tipo === CONFIG.TIPOS_CAJA.INGRESO) {
           sesion.totales.ingresos += reg.monto;
+        } else if (reg.tipo === 'NETO_DECLARADO') {
+          netoDeclarado = Number(reg.monto);
         }
       }
 
-      sesion.totales.neto = sesion.totales.efectivo - sesion.totales.proveedores - sesion.totales.gastos + sesion.totales.ingresos;
+      const netoSistema = sesion.totales.efectivo - sesion.totales.proveedores - sesion.totales.gastos + sesion.totales.ingresos;
+      sesion.totales.netoSistema = netoSistema;
+      sesion.totales.netoDeclarado = netoDeclarado;
+      sesion.totales.diferencia = netoDeclarado === null ? 0 : netoDeclarado - netoSistema;
+      // En el historial aparece el neto que declaró el usuario
+      sesion.totales.neto = netoDeclarado === null ? netoSistema : netoDeclarado;
     }
 
     return resultado.slice(0, limite);
@@ -481,6 +517,8 @@ function generarResumenArqueo(sesionId) {
     }
   }
 
+  const regDeclarado = sesion.registros.filter(r => r.tipo === 'NETO_DECLARADO')[0];
+  const netoDeclaradoResumen = regDeclarado ? Number(regDeclarado.monto) : null;
   const totalProveedores = proveedores.reduce((sum, p) => sum + p.monto, 0);
   const totalGastos = gastos.reduce((sum, g) => sum + g.monto, 0);
   const totalIngresos = ingresos.reduce((sum, i) => sum + i.monto, 0);
@@ -499,7 +537,9 @@ function generarResumenArqueo(sesionId) {
       proveedores: totalProveedores,
       gastos: totalGastos,
       ingresos: totalIngresos,
-      neto: efectivo.total - totalProveedores - totalGastos + totalIngresos
+      netoSistema: efectivo.total - totalProveedores - totalGastos + totalIngresos,
+      netoDeclarado: netoDeclaradoResumen,
+      neto: netoDeclaradoResumen === null ? efectivo.total - totalProveedores - totalGastos + totalIngresos : netoDeclaradoResumen
     }
   };
 }
@@ -575,6 +615,94 @@ function eliminarBorradorCaja(usuarioId) {
   try {
     PropertiesService.getScriptProperties()
       .deleteProperty('borrador_caja_' + usuarioId);
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+}
+
+// ============================================================================
+// BORRADOR DEL ARQUEO, CON VERSIÓN Y POR PARTES
+//
+// Reemplaza al borrador de una sola propiedad (máx. ~8,5 KB, sin versión): un
+// remito largo hacía fallar el guardado en silencio, y una versión vieja que
+// llegaba tarde pisaba a una nueva. Ahora:
+//   - se guarda en partes de 8.000 caracteres (hasta ~240 KB);
+//   - cada borrador trae la hora del cambio (ts) y el servidor NO acepta uno
+//     más viejo que el que ya tiene: devuelve el vigente para que la pantalla
+//     se ponga al día.
+// ============================================================================
+
+var BORRADOR_ARQUEO = { PREFIJO: 'arqueo_borrador', PARTE: 8000, MAX_PARTES: 30 };
+
+function _leerBorradorArqueo(props) {
+  const meta = props.getProperty(BORRADOR_ARQUEO.PREFIJO + '_meta');
+  if (!meta) return null;
+  let m;
+  try { m = JSON.parse(meta); } catch (e) { return null; }
+  let datos = '';
+  for (let i = 0; i < (m.partes || 0); i++) {
+    const parte = props.getProperty(BORRADOR_ARQUEO.PREFIJO + '_' + i);
+    if (parte === null) return null;   // incompleto: no se entrega a medias
+    datos += parte;
+  }
+  return { ts: Number(m.ts) || 0, datos: datos };
+}
+
+/**
+ * Guarda el borrador del arqueo si es más nuevo que el guardado.
+ * @param {{ts: number, datos: string}} borrador
+ * @returns {{success: boolean, ignorado?: boolean, vigente?: Object, error?: string}}
+ */
+function guardarBorradorArqueo(borrador) {
+  const b = borrador || {};
+  const ts = Number(b.ts);
+  const datos = String(b.datos || '');
+  if (!(ts > 0)) return { success: false, error: 'Borrador sin versión.' };
+  const partes = Math.ceil(datos.length / BORRADOR_ARQUEO.PARTE);
+  if (partes > BORRADOR_ARQUEO.MAX_PARTES) {
+    return { success: false, error: 'El borrador es demasiado grande para la nube; queda guardado en este equipo.' };
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return { success: false, error: 'Ocupado; se reintenta.' };
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const actual = _leerBorradorArqueo(props);
+    if (actual && actual.ts > ts) return { success: true, ignorado: true, vigente: actual };
+    const nuevos = {};
+    for (let i = 0; i < partes; i++) {
+      nuevos[BORRADOR_ARQUEO.PREFIJO + '_' + i] = datos.slice(i * BORRADOR_ARQUEO.PARTE, (i + 1) * BORRADOR_ARQUEO.PARTE);
+    }
+    nuevos[BORRADOR_ARQUEO.PREFIJO + '_meta'] = JSON.stringify({ ts: ts, partes: partes });
+    props.setProperties(nuevos);   // todo junto
+    // Partes sobrantes de un borrador anterior más largo
+    const metaVieja = actual ? Math.ceil(actual.datos.length / BORRADOR_ARQUEO.PARTE) : 0;
+    for (let i = partes; i < metaVieja; i++) props.deleteProperty(BORRADOR_ARQUEO.PREFIJO + '_' + i);
+    return { success: true };
+  } catch (e) {
+    Logger.log('[CAJA] guardarBorradorArqueo: ' + e.message);
+    return { success: false, error: e.message };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** @returns {{success: boolean, borrador: ({ts: number, datos: string}|null)}} */
+function obtenerBorradorArqueo() {
+  try {
+    return { success: true, borrador: _leerBorradorArqueo(PropertiesService.getScriptProperties()) };
+  } catch (e) {
+    return { success: false, borrador: null, error: e.message };
+  }
+}
+
+function eliminarBorradorArqueo() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const actual = _leerBorradorArqueo(props);
+    const n = actual ? Math.ceil(actual.datos.length / BORRADOR_ARQUEO.PARTE) : BORRADOR_ARQUEO.MAX_PARTES;
+    for (let i = 0; i < n; i++) props.deleteProperty(BORRADOR_ARQUEO.PREFIJO + '_' + i);
+    props.deleteProperty(BORRADOR_ARQUEO.PREFIJO + '_meta');
     return { success: true };
   } catch (e) {
     return { success: false, error: e.message };

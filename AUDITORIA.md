@@ -475,6 +475,62 @@ cantidad y observación.
 
 ---
 
+## 7-sexies. Arqueo de efectivo: lo cargado se perdía
+
+El usuario reportó que al agregar o eliminar líneas, o al salir y volver, a veces se perdía todo o la
+mitad de lo cargado. Se reprodujo en Chromium con la pantalla real: **6 de 10 comprobaciones
+fallaban**.
+
+### Causas
+
+1. **Agregar o borrar filas no se guardaba.** El guardado automático solo escuchaba el teclado:
+   agregar una fila, borrarla o cargar un proveedor desde el remito no disparaba nada.
+2. **La versión vieja pisaba a la nueva.** Se guardaba 2,5 s después del último cambio y, al
+   **volver al módulo**, se cargaba la nube encima de la pantalla. Si uno salía antes de esos
+   2,5 s, al volver aparecía la versión anterior: lo último se perdía.
+3. **Se descartaban filas.** Al restaurar, se tiraban las filas que todavía no tenían monto.
+4. **Límite de ~8,5 KB.** Un remito con muchos productos superaba el límite de la nube y el
+   guardado fallaba **en silencio**.
+5. **El neto declarado no se guardaba.** Cuando el neto ingresado difería del calculado y se
+   elegía «Sí, guardar», se guardaba el del sistema y el del usuario se descartaba.
+
+### Lo que se cambió
+
+- **Borrador con versión** (`ArqBorrador`):
+  - Cada cambio real se guarda **al instante** en el equipo y en menos de 1 s en la nube; al salir
+    del módulo o cerrar la pestaña se sube en el acto.
+  - Solo se aplica una versión **más nueva** que la que está en pantalla, y el servidor tampoco
+    acepta una más vieja.
+  - Perder el foco sin cambiar nada no crea una versión nueva; si no, un equipo que solo miró le
+    ganaría a otro que sí editó.
+- **Nube por partes** (`guardarBorradorArqueo`): admite hasta ~240 KB y nunca entrega un borrador
+  incompleto.
+- **La grilla de billetes conserva lo cargado** cuando se redibuja.
+- **Neto declarado:** se guarda como `NETO_DECLARADO` y es el que muestran el historial y el
+  resumen, junto con el del sistema y la diferencia.
+- **Control de máquina contadora:** una segunda pasada opcional por denominación. Si no coincide
+  con la primera, el casillero se marca para recontar y se avisa al guardar. Incluye consejos
+  para la máquina: billetes pegados o gastados, series mezcladas y limpieza de sensores.
+
+### Verificación
+
+| Prueba | Resultado |
+|---|---|
+| Arqueo de punta a punta, código anterior | 6 fallas |
+| Arqueo de punta a punta, código nuevo | **24/24**, en 11 escenarios |
+| Servidor de caja | 18/18, con pruebas de mutación |
+| Módulos de la PC distintos del arqueo | estilos calculados idénticos |
+| Teléfonos | sin desbordes |
+
+Los escenarios del arqueo cubren salir y volver, cerrar la pestaña, un remito grande, la
+configuración que llega tarde, dos equipos y una subida vieja demorada.
+
+**Facturación ARCA con el banco:** se investigó y se descartó por decisión del usuario. Santander
+y Macro no tienen una conexión oficial utilizable. Mercado Pago tiene API, pero no está claro que
+informe el CUIT de quien transfiere.
+
+---
+
 ## 8. Cómo se verificó
 
 Apps Script no se ejecuta en el contenedor de desarrollo, así que la comprobación fue en capas:
@@ -501,3 +557,6 @@ Apps Script no se ejecuta en el contenedor de desarrollo, así que la comprobaci
 10. **PINes:** cambiar el de Facturación desde Configuración → Seguridad y verificar que el viejo
     ya no entra.
 11. **Vacíos:** cargar un ingreso y un egreso del mismo proveedor y tipo, y revisar el saldo.
+12. **Arqueo:** cargar billetes, un remito y gastos; salir y volver al módulo, recargar la página y
+    abrirlo desde otro equipo. Todo tiene que seguir ahí.
+13. **Arqueo:** guardar con un neto distinto y ver en el historial el neto declarado y la diferencia.
