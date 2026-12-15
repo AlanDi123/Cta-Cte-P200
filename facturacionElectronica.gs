@@ -480,7 +480,11 @@ function emitirFacturaElectronica(datosFactura) {
           var prodId = parseInt(item.productoId || item.id || 0);
           if (prodId > 0) {
             try {
-              ProductosRepository.descontarStock(prodId, parseInt(item.cantidad) || 1);
+              // Number, no parseInt: con parseInt medio bulto (0,5) daba 0 → «|| 1»
+              // → se descontaba UN bulto entero.
+              var cantStock = Number(item.cantidad);
+              if (!isFinite(cantStock) || cantStock <= 0) cantStock = 1;
+              ProductosRepository.descontarStock(prodId, cantStock);
               Logger.log('[FACT] Stock descontado: prodId=' + prodId);
             } catch (e) {
               Logger.log('[FACT] Aviso stock prodId=' + prodId + ': ' + e.message);

@@ -2493,6 +2493,25 @@
     .cdh-dif.sobra { color: var(--sv-info, #1565C0); background: rgba(21, 101, 192, .08); }
     .cdh-dif.justo { color: var(--sv-exito); background: rgba(46, 125, 50, .08); }
     .cdh-guardado { font-size: .8rem; color: var(--sv-texto-muted); }
+    /* Cantidad con botón «+½» (medios bultos) */
+    /* Módulo Productos */
+    .prod-filtros { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .75rem; }
+    .prod-filtros .btn { padding: .3rem .7rem; font-size: .85rem; }
+    .prod-filtros .btn.activo, .prod-modo.activo, .prod-modo-masivo.activo { background: var(--sv-primario); color: #fff; border-color: var(--sv-primario); }
+    .prod-modos { display: flex; gap: .4rem; flex-wrap: wrap; }
+    .prod-modos .btn { flex: 1 1 9rem; font-size: .85rem; }
+    .prod-stock { display: inline-flex; align-items: center; gap: .3rem; }
+    .prod-stock .btn { padding: .15rem .55rem; min-width: 2rem; }
+    .prod-stock-val { min-width: 3rem; text-align: center; font-weight: 600; }
+    .prod-stock-val.agotado { color: var(--sv-peligro); }
+    .prod-stock-val.bajo { color: var(--sv-advertencia); }
+    tr.prod-inactivo td { opacity: .6; }
+    .prod-tabla-vista { width: 100%; font-size: .85rem; border-collapse: collapse; }
+    .prod-tabla-vista td, .prod-tabla-vista th { padding: .25rem .4rem; border-bottom: 1px solid var(--sv-borde, #ddd); text-align: left; }
+    .prod-tabla-vista .ok { color: var(--sv-exito); } .prod-tabla-vista .upd { color: var(--sv-primario); } .prod-tabla-vista .err { color: var(--sv-peligro); }
+    .cant-ctrl { display: inline-flex; align-items: stretch; gap: .25rem; width: 100%; }
+    .cant-ctrl .form-input { flex: 1 1 auto; min-width: 3.2rem; text-align: right; }
+    .cant-ctrl .btn { flex: 0 0 auto; padding: .25rem .45rem; white-space: nowrap; }
     .cdh-bancos { display: flex; gap: .25rem; flex-wrap: wrap; }
     .cdh-bancos .banco-option { flex: 0 1 auto; min-width: 0; padding: .3rem .5rem; font-size: .75rem; white-space: nowrap; }
 
@@ -3760,7 +3779,7 @@
                 </div>
                 <div class="form-group" style="margin:0; flex:1; min-width:min(100%,88px);">
                   <label class="form-label">Cant.</label>
-                  <input type="number" class="form-input input-cantidad-factura" id="arcaCantidad" value="1" min="1">
+                  <span class="cant-ctrl"><input type="text" inputmode="decimal" autocomplete="off" class="form-input input-cantidad-factura" id="arcaCantidad" value="1" placeholder="1"><button type="button" class="btn btn-outline btn-sm" title="Sumar medio bulto" aria-label="Sumar medio bulto" onclick="sumarMedioBulto(this)">+½</button></span>
                 </div>
                 <div class="form-group" style="margin:0; flex:1; min-width:min(100%,110px);">
                   <label class="form-label">P.Unit s/IVA</label>
@@ -4942,7 +4961,7 @@
               <select class="form-input" id="selectProductoAsignar" style="flex: 2; min-width: 200px;">
                 <option value="">Seleccione producto...</option>
               </select>
-              <input type="number" class="form-input" id="cantidadProductoAsignar" placeholder="Cant." min="1" value="1" style="width: 80px;">
+              <input type="text" inputmode="decimal" autocomplete="off" class="form-input" id="cantidadProductoAsignar" placeholder="Cant." value="1" style="width: 80px;" title="Admite medios: 1,5 o ½">
               <button class="btn btn-primary" onclick="asignarProducto()">+ Agregar</button>
             </div>
             <div id="productosAsignados"></div>
@@ -4961,13 +4980,25 @@
 
       <!-- MODULO: PRODUCTOS -->
       <div class="module-view" id="module-productos">
-        <h2 style="margin-bottom: 1rem;">Gestion de Productos</h2>
+        <h2 style="margin-bottom: 1rem;">📦 Productos</h2>
 
-        <div class="card" style="margin-bottom: 1rem;">
-          <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end;">
-            <button class="btn btn-primary" onclick="abrirModalNuevoProducto()">+ Nuevo Producto</button>
-            <button class="btn btn-outline" onclick="abrirModalCargaMasiva()">📋 Carga Masiva</button>
+        <div class="card prod-barra" style="margin-bottom: 1rem;">
+          <div class="toolbar-responsive" style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+            <button class="btn btn-primary" onclick="abrirModalNuevoProducto()">+ Nuevo producto</button>
+            <button class="btn btn-outline" onclick="abrirModalCargaMasiva('alta')">📋 Carga masiva</button>
+            <button class="btn btn-outline" onclick="abrirModalCargaMasiva('reponer')">📥 Reponer stock</button>
+            <button class="btn btn-outline" onclick="exportarProductosCSV()" title="Descarga la lista; se puede editar en Excel y volver a pegar en Carga masiva">⬇ Exportar</button>
           </div>
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: .75rem; align-items: center;">
+            <input type="search" class="form-input" id="prodBuscar" placeholder="🔍 Buscar producto…" autocomplete="off"
+              oninput="renderProductos()" style="flex: 2 1 14rem; min-width: 0;">
+            <select class="form-input" id="prodOrden" onchange="renderProductos()" style="flex: 1 1 10rem; min-width: 0;" aria-label="Ordenar">
+              <option value="nombre">Ordenar: nombre</option>
+              <option value="stock">Ordenar: menos stock primero</option>
+              <option value="precio">Ordenar: precio</option>
+            </select>
+          </div>
+          <div id="prodFiltros" class="prod-filtros" role="tablist" aria-label="Filtrar productos"></div>
         </div>
 
         <div class="card">
@@ -5854,7 +5885,7 @@
 
   <!-- Modal Nuevo Producto -->
   <div class="modal" id="modalProducto">
-    <div class="modal-content">
+    <div class="modal-content" style="max-width: 480px;">
       <div class="modal-header">
         <div class="modal-title" id="modalProductoTitulo">Nuevo Producto</div>
         <button class="modal-close" onclick="cerrarModal('modalProducto')">&times;</button>
@@ -5862,46 +5893,86 @@
       <form id="formProducto" onsubmit="guardarProducto(event)">
         <input type="hidden" id="productoEditandoId">
         <div class="form-group">
-          <label class="form-label">Nombre *</label>
-          <input type="text" class="form-input" id="productoNombre" required>
+          <label class="form-label" for="productoNombre">Nombre *</label>
+          <input type="text" class="form-input" id="productoNombre" required autocomplete="off" oninput="prodAvisoNombre()">
+          <div id="productoNombreAviso" style="font-size:.8rem;color:var(--sv-advertencia);margin-top:.25rem;"></div>
         </div>
         <div class="form-group">
-          <label class="form-label">Precio *</label>
-          <input type="number" class="form-input" id="productoPrecio" step="0.01" required>
+          <label class="form-label" for="productoPrecio">Precio sin IVA *</label>
+          <input type="text" inputmode="decimal" class="form-input" id="productoPrecio" required autocomplete="off"
+            placeholder="Ej.: 15000 · 15.000 · 15.000,50" oninput="prodVistaPrecio()">
+          <div id="productoPrecioVista" class="cdh-vista" style="text-align:left;"></div>
         </div>
         <div class="form-group">
-          <label class="form-label">Stock (dejar vacio para ilimitado)</label>
-          <input type="number" class="form-input" id="productoStock">
+          <label class="form-label" for="productoStock">Stock</label>
+          <span class="cant-ctrl">
+            <input type="text" inputmode="decimal" class="form-input" id="productoStock" autocomplete="off" placeholder="Ej.: 24 · 12,5">
+            <button type="button" class="btn btn-outline btn-sm" onclick="sumarMedioBulto(this)" title="Sumar medio bulto">+½</button>
+          </span>
+          <label style="display:flex;gap:.4rem;align-items:center;margin-top:.4rem;font-size:.9rem;cursor:pointer;">
+            <input type="checkbox" id="productoIlimitado" onchange="prodAlternarIlimitado()"> Stock ilimitado (no se controla)
+          </label>
         </div>
-        <div class="form-group">
-          <button type="submit" class="btn btn-primary" style="width: 100%;">Guardar Producto</button>
+        <div class="form-group" id="productoActivoGrupo">
+          <label style="display:flex;gap:.4rem;align-items:center;font-size:.9rem;cursor:pointer;">
+            <input type="checkbox" id="productoActivo" checked> Activo (se ofrece al facturar)
+          </label>
+        </div>
+        <div class="form-group" style="display:flex;gap:.5rem;flex-wrap:wrap;">
+          <button type="submit" class="btn btn-primary" style="flex:1 1 10rem;">Guardar</button>
+          <button type="button" class="btn btn-outline" id="productoGuardarOtro" style="flex:1 1 10rem;" onclick="guardarProducto(event, true)">Guardar y cargar otro</button>
         </div>
       </form>
     </div>
   </div>
 
+  <!-- Modal Ajustar Stock -->
+  <div class="modal" id="modalAjusteStock">
+    <div class="modal-content" style="max-width: 440px;">
+      <div class="modal-header">
+        <div class="modal-title">Ajustar stock</div>
+        <button class="modal-close" onclick="cerrarModal('modalAjusteStock')">&times;</button>
+      </div>
+      <input type="hidden" id="ajusteStockId">
+      <p style="margin:0 0 .5rem;"><strong id="ajusteStockNombre"></strong><br>
+        <span style="color:var(--sv-texto-muted);font-size:.9rem;">Stock actual: <b id="ajusteStockActual"></b></span></p>
+      <div class="prod-modos" role="radiogroup" aria-label="Tipo de ajuste">
+        <button type="button" class="btn btn-outline prod-modo" data-modo="sumar" onclick="prodModoAjuste('sumar')">➕ Llegó mercadería</button>
+        <button type="button" class="btn btn-outline prod-modo" data-modo="restar" onclick="prodModoAjuste('restar')">➖ Quitar</button>
+        <button type="button" class="btn btn-outline prod-modo" data-modo="fijar" onclick="prodModoAjuste('fijar')">✏️ Dejar en</button>
+        <button type="button" class="btn btn-outline prod-modo" data-modo="ilimitado" onclick="prodModoAjuste('ilimitado')">∞ Ilimitado</button>
+      </div>
+      <div class="form-group" id="ajusteStockCantGrupo" style="margin-top:.75rem;">
+        <label class="form-label" for="ajusteStockCant">Cantidad</label>
+        <span class="cant-ctrl">
+          <input type="text" inputmode="decimal" class="form-input" id="ajusteStockCant" autocomplete="off" placeholder="Ej.: 10 · 2,5 · ½"
+            oninput="prodVistaAjuste()" onkeydown="if(event.key==='Enter'){event.preventDefault();guardarAjusteStock();}">
+          <button type="button" class="btn btn-outline btn-sm" onclick="sumarMedioBulto(this)" title="Sumar medio bulto">+½</button>
+        </span>
+      </div>
+      <div id="ajusteStockVista" style="font-size:1.05rem;font-weight:600;margin:.25rem 0 .75rem;"></div>
+      <button type="button" class="btn btn-primary" style="width:100%;" onclick="guardarAjusteStock()">Guardar ajuste</button>
+    </div>
+  </div>
+
   <!-- Modal Carga Masiva de Productos -->
   <div class="modal" id="modalCargaMasiva">
-    <div class="modal-content" style="max-width: 600px;">
+    <div class="modal-content" style="max-width: 720px;">
       <div class="modal-header">
-        <div class="modal-title">Carga Masiva de Productos</div>
+        <div class="modal-title" id="cargaMasivaTitulo">Carga masiva de productos</div>
         <button class="modal-close" onclick="cerrarModal('modalCargaMasiva')">&times;</button>
       </div>
+      <div class="prod-modos" style="margin-bottom:.75rem;" role="radiogroup" aria-label="Qué querés hacer">
+        <button type="button" class="btn btn-outline prod-modo-masivo" data-modo="alta" onclick="prodModoMasivo('alta')">📋 Agregar o actualizar productos</button>
+        <button type="button" class="btn btn-outline prod-modo-masivo" data-modo="reponer" onclick="prodModoMasivo('reponer')">📥 Reponer stock</button>
+      </div>
       <div class="form-group">
-        <label class="form-label">Formato: Nombre, Precio (uno por linea)</label>
-        <p style="font-size: 0.75rem; color: var(--sv-texto-muted); margin-bottom: 0.5rem;">
-          Ejemplo:<br>
-          FERTILIZANTE NPK 15-15-15, 15000<br>
-          HERBICIDA GLIFOSATO, 8500<br>
-          SEMILLA MAIZ, 25000
-        </p>
-        <textarea class="form-textarea" id="textoCargaMasiva" rows="10" placeholder="Pegue aqui los productos..."></textarea>
+        <div id="cargaMasivaAyuda" style="font-size: 0.8rem; color: var(--sv-texto-muted); margin-bottom: 0.5rem;"></div>
+        <textarea class="form-textarea" id="textoCargaMasiva" rows="8" oninput="programarVistaCargaMasiva()"
+          placeholder="Pegue aquí (también desde Excel)…" spellcheck="false"></textarea>
       </div>
-      <div id="previewCargaMasiva" style="margin-bottom: 1rem; max-height: 200px; overflow-y: auto;"></div>
-      <div style="display: flex; gap: 0.5rem;">
-        <button class="btn btn-outline" style="flex: 1;" onclick="previsualizarCargaMasiva()">Vista Previa</button>
-        <button class="btn btn-primary" style="flex: 1;" onclick="ejecutarCargaMasiva()">Guardar Todos</button>
-      </div>
+      <div id="previewCargaMasiva" style="margin-bottom: 1rem;"></div>
+      <button class="btn btn-primary" style="width:100%;" id="btnGuardarCargaMasiva" onclick="ejecutarCargaMasiva()" disabled>Guardar</button>
     </div>
   </div>
 
@@ -6054,8 +6125,11 @@
           <div class="card" style="margin-bottom: 1rem;">
             <div class="card-title">Agregar Productos</div>
             <p style="font-size: 0.8rem; color: var(--sv-texto-muted); margin: 0 0 0.5rem 0;">
-              Elegí cantidad en el catálogo y tocá +, o usá el selector rápido abajo.
+              Escribí la cantidad (admite medios: <b>1,5</b> o <b>½</b>, o tocá <b>+½</b>) y tocá <b>Agregar</b>.
             </p>
+            <input type="search" class="form-input" id="facturaABuscar" placeholder="🔍 Buscar producto…" autocomplete="off"
+              oninput="renderTablaSeleccionProductosFacturaA()" style="margin-bottom:.4rem;">
+            <div id="facturaAOcultos" style="font-size:.75rem;color:var(--sv-texto-muted);margin-bottom:.3rem;"></div>
             <div class="table-container" style="max-height: 220px; overflow-y: auto; margin-bottom: 0.75rem;">
               <table class="table table-responsive-cards">
                 <thead>
@@ -6078,7 +6152,7 @@
               </div>
               <div class="form-group" style="margin:0; flex:1; min-width: 72px;">
                 <label class="form-label">Cant.</label>
-                <input type="number" class="form-input" id="facturaACantidad" value="1" min="1">
+                <span class="cant-ctrl"><input type="text" inputmode="decimal" autocomplete="off" class="form-input" id="facturaACantidad" value="1" placeholder="1"><button type="button" class="btn btn-outline btn-sm" title="Sumar medio bulto" aria-label="Sumar medio bulto" onclick="sumarMedioBulto(this)">+½</button></span>
               </div>
               <div class="form-group" style="margin:0; flex:1; min-width: 100px;">
                 <label class="form-label">P.Unit s/IVA</label>
@@ -8704,10 +8778,15 @@
         const esPendiente = m._pendiente;
         const rowStyle = esPendiente ? 'opacity: 0.6; background: var(--sv-superficie-elevada);' : '';
         const pendienteBadge = esPendiente ? '<span style="font-size:0.65rem;background:#FFF3E0;color:#E65100;padding:1px 5px;border-radius:3px;vertical-align:middle;margin-left:4px;">guardando...</span>' : '';
-        var _fechaIso = (m.fecha || '').replace(/(\d{2})\/(\d{2})\/(\d{4})/, '$3-$2-$1');
-        var _idPad = String(m.id || 0).padStart(10, '0');
-        return '<tr style="' + rowStyle + '" data-order="' + _fechaIso + '_' + _idPad + '">' +
-          '<td data-label="Fecha">' + formatearFecha(m.fecha) + '</td>' +
+        var _fechaIso = String(m.fecha || '').replace(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/, function(_, d, mm, a) {
+          return a + '-' + ('0' + mm).slice(-2) + '-' + ('0' + d).slice(-2);
+        });
+        // Lo que esté «guardando…» va arriba de su día; si no, el ID (creciente) desempata.
+        var _idPad = esPendiente ? '9999999999' : String(m.id || 0).padStart(10, '0');
+        // OJO: DataTables lee data-order de la CELDA, no de la fila. En la fila se ignoraba y se
+        // ordenaba el texto «dd/mm/aaaa»: «31/12» quedaba arriba de «01/01» al cambiar de mes.
+        return '<tr style="' + rowStyle + '">' +
+          '<td data-label="Fecha" data-order="' + _fechaIso + '_' + _idPad + '">' + formatearFecha(m.fecha) + '</td>' +
           '<td data-label="Cliente">' + escapeHtml(m.cliente || '') + pendienteBadge + '</td>' +
           '<td data-label="Tipo"><span class="tag tag-' + (m.tipo || '').toLowerCase() + '">' + (m.tipo === 'DEBE' ? 'FIADO' : 'PAGO') + '</span></td>' +
           '<td data-label="Monto">' + formatearMonto(m.monto) + '</td>' +
@@ -15077,6 +15156,48 @@ const NombresEs = (function() {
 
     let catalogoProductosMemoria = [];
 
+    // ── Cantidades y precios de productos ─────────────────────────────────
+    /**
+     * Cantidad de bultos tal como se escribe: «2», «1,5», «1.5», «½», «1½», «1 1/2», «medio».
+     * Vacío → null · inválido → NaN · hasta 2 decimales (así «1.500» no se confunde).
+     */
+    function parsearCantidad(txt) {
+      var s = String(txt == null ? '' : txt).trim().toLowerCase().replace(/\s+/g, ' ');
+      if (!s) return null;
+      var m = s.match(/^(\d+)?\s*(½|1\/2|medio)$/);
+      if (m) return (m[1] ? Number(m[1]) : 0) + 0.5;
+      s = s.replace(',', '.');
+      if (!/^(\d+(\.\d{1,2})?|\.\d{1,2})$/.test(s)) return NaN;
+      return Math.round(Number(s) * 100) / 100;
+    }
+    function formatearCantidad(n) {
+      return (Number(n) || 0).toLocaleString('es-AR', { maximumFractionDigits: 3 });
+    }
+    function _redondearCant(n) { return Math.round((Number(n) || 0) * 1000) / 1000; }
+    /**
+     * Precio en formato argentino: «15000», «15.000», «1.250.000», «15.000,50», «15000.5», «$ 8.500».
+     * Vacío → null · inválido → NaN.
+     */
+    function parsearPrecioProd(txt) {
+      var s = String(txt == null ? '' : txt).replace(/[$\s]/g, '');
+      if (!s) return null;
+      if (s.indexOf(',') > -1) s = s.replace(/\./g, '').replace(',', '.');
+      else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+      if (!/^\d+(\.\d{1,2})?$/.test(s)) return NaN;
+      return Number(s);
+    }
+    function _prodStockInfinito(p) { return Number(p && p.stock) === 999999; }
+    /** Hay algo para vender: stock ilimitado o mayor que cero. */
+    function _prodDisponible(p) { return _prodStockInfinito(p) || Number(p && p.stock) > 0; }
+    /** Suma ½ al campo de cantidad (medios bultos). */
+    function sumarMedioBulto(btn) {
+      var inp = btn.parentElement.querySelector('input');
+      if (!inp || inp.disabled) return;
+      var v = parsearCantidad(inp.value);
+      inp.value = formatearCantidad(_redondearCant((v && !isNaN(v) ? v : 0) + 0.5));
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
     function actualizarProductosLocal(nuevosProductos) {
       catalogoProductosMemoria = nuevosProductos || [];
       EstadoFacturacion.productos = catalogoProductosMemoria;
@@ -15089,43 +15210,47 @@ const NombresEs = (function() {
 
     function validarStockEnVivo(input, maxStock, esInfinito) {
       if (esInfinito) return;
-      var valorActual = parseInt(input.value, 10) || 0;
+      var valorActual = parsearCantidad(input.value) || 0;
+      if (isNaN(valorActual)) return;   // a medio escribir («1,»): no corregir todavía
       if (valorActual > maxStock) {
         if (typeof Toastify !== 'undefined') {
           Toastify({
-            text: 'Solo quedan ' + maxStock + ' unidades en stock',
+            text: 'Solo quedan ' + formatearCantidad(maxStock) + ' unidades en stock',
             duration: 2000,
             style: { background: '#e67e22' }
           }).showToast();
         } else {
-          mostrarToast('Solo quedan ' + maxStock + ' unidades en stock', 'warning');
+          mostrarToast('Solo quedan ' + formatearCantidad(maxStock) + ' unidades en stock', 'warning');
         }
-        input.value = maxStock;
+        input.value = formatearCantidad(maxStock);
       }
-      if (valorActual < 0) input.value = 0;
     }
 
     function crearFilaSeleccionProducto(producto) {
-      var esInfinito = producto.stock === 999999;
-      var stockDisponible = esInfinito ? '\u221e' : producto.stock;
-      var estaAgotado = !esInfinito && producto.stock <= 0;
-      var stockBajo = !esInfinito && producto.stock > 0 && producto.stock < 5;
-      var maxAttr = !esInfinito ? ' max="' + String(producto.stock) + '"' : '';
+      var esInfinito = _prodStockInfinito(producto);
+      // Lo que queda después de lo ya cargado en esta factura
+      var rest = esInfinito ? 999999 : obtenerStockRestanteFacturaA(producto.id, Number(producto.stock) || 0);
+      var stockDisponible = esInfinito ? '\u221e' : formatearCantidad(rest);
+      var estaAgotado = !esInfinito && rest <= 0;
+      var stockBajo = !esInfinito && rest > 0 && rest < 5;
       var dis = estaAgotado ? ' disabled' : '';
       var clsTr = estaAgotado ? 'producto-agotado' : '';
       var dataBajo = stockBajo ? ' data-stock-bajo="1"' : '';
-      var stockNum = esInfinito ? '999999' : String(Number(producto.stock) || 0);
       return '<tr class="' + clsTr + '">' +
         '<td data-label="Producto">' + escapeHtml(producto.nombre) + '</td>' +
         '<td data-label="Stock"><strong>' + stockDisponible + '</strong></td>' +
         '<td data-label="Cant.">' +
-          '<input type="number" class="form-input input-cantidad-factura" data-id="' + producto.id + '"' + dataBajo +
-          ' value="0" min="0"' + maxAttr + dis +
-          ' oninput="validarStockEnVivo(this, ' + stockNum + ', ' + (esInfinito ? 'true' : 'false') + ')">' +
+          '<span class="cant-ctrl">' +
+          '<input type="text" inputmode="decimal" autocomplete="off" class="form-input input-cantidad-factura" data-id="' + producto.id + '"' + dataBajo +
+          ' value="" placeholder="0"' + dis +
+          ' oninput="validarStockEnVivo(this, ' + rest + ', ' + (esInfinito ? 'true' : 'false') + ')"' +
+          ' onkeydown="if(event.key===\'Enter\'){event.preventDefault();agregarProductoFacturaADesdeCatalogo(' + producto.id + ');}">' +
+          '<button type="button" class="btn btn-outline btn-sm" title="Sumar medio bulto" aria-label="Sumar medio bulto" onclick="sumarMedioBulto(this)"' + dis + '>+½</button>' +
+          '</span>' +
         '</td>' +
         '<td data-label="Acción">' +
-          '<button type="button" class="btn btn-outline btn-sm" onclick="agregarProductoFacturaADesdeCatalogo(' + producto.id + ')"' +
-          (estaAgotado ? ' disabled' : '') + '>+</button>' +
+          '<button type="button" class="btn btn-primary btn-sm" onclick="agregarProductoFacturaADesdeCatalogo(' + producto.id + ')"' +
+          dis + '>Agregar</button>' +
         '</td>' +
         '</tr>';
     }
@@ -15133,11 +15258,19 @@ const NombresEs = (function() {
     function renderTablaSeleccionProductosFacturaA() {
       var tbody = document.getElementById('tbodySeleccionProductosFacturaA');
       if (!tbody) return;
-      var list = (EstadoFacturacionUnif.productos || []).filter(function(p) {
+      var vendibles = (EstadoFacturacionUnif.productos || []).filter(function(p) {
         return p.activo && p.precio > 0;
       });
+      // Los agotados no se ofrecen para facturar (siguen en el módulo Productos para reponerlos)
+      var list = vendibles.filter(_prodDisponible);
+      var ocultos = vendibles.length - list.length;
+      var buscador = document.getElementById('facturaABuscar');
+      var q = buscador ? normalizarTexto(buscador.value) : '';
+      if (q) list = list.filter(function(p) { return normalizarTexto(p.nombre).indexOf(q) > -1; });
+      var nota = document.getElementById('facturaAOcultos');
+      if (nota) nota.textContent = ocultos ? ocultos + ' sin stock ' + (ocultos === 1 ? 'oculto' : 'ocultos') + ' · se reponen en Productos' : '';
       if (list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" class="empty-state">No hay productos</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4" class="empty-state">' + (q ? 'Ningún producto con stock coincide' : 'No hay productos con stock') + '</td></tr>';
         return;
       }
       tbody.innerHTML = list.map(function(p) { return crearFilaSeleccionProducto(p); }).join('');
@@ -15146,9 +15279,9 @@ const NombresEs = (function() {
     function obtenerStockRestanteFacturaA(productoId, stockBase) {
       if (stockBase >= 999999) return stockBase;
       var ya = EstadoFacturacionUnif.itemsFacturaA.filter(function(i) {
-        return i.productoId === productoId;
-      }).reduce(function(s, i) { return s + i.cantidad; }, 0);
-      return Math.max(0, stockBase - ya);
+        return String(i.productoId) === String(productoId);
+      }).reduce(function(s, i) { return s + (Number(i.cantidad) || 0); }, 0);
+      return Math.max(0, _redondearCant(stockBase - ya));
     }
 
     function aplicarTopeCantidadFacturaADesdeSelect() {
@@ -15175,35 +15308,36 @@ const NombresEs = (function() {
         input.value = 0;
         return;
       }
-      if ((parseInt(input.value, 10) || 0) > rest) input.value = rest;
+      if ((parsearCantidad(input.value) || 0) > rest) input.value = formatearCantidad(rest);
     }
 
     function agregarProductoFacturaADesdeCatalogo(productoId) {
       var pid = parseInt(productoId, 10);
       var inp = document.querySelector('#tbodySeleccionProductosFacturaA input.input-cantidad-factura[data-id="' + pid + '"]');
       if (!inp) return;
-      var cantidad = parseInt(inp.value, 10) || 0;
-      if (cantidad <= 0) {
-        mostrarToast('Indicá una cantidad mayor a 0', 'warning');
+      var cantidad = parsearCantidad(inp.value);
+      if (cantidad === null || isNaN(cantidad) || cantidad <= 0) {
+        mostrarToast('Indicá una cantidad mayor a 0 (ej.: 2 · 1,5 · ½)', 'warning');
+        inp.focus();
         return;
       }
-      var producto = EstadoFacturacionUnif.productos.find(function(p) { return p.id === pid; });
+      var producto = EstadoFacturacionUnif.productos.find(function(p) { return String(p.id) === String(pid); });
       if (!producto) return;
-      var esInfinito = producto.stock === 999999;
+      var esInfinito = _prodStockInfinito(producto);
       var rest = obtenerStockRestanteFacturaA(pid, esInfinito ? 999999 : producto.stock);
       if (!esInfinito && cantidad > rest) {
-        mostrarToast('Stock insuficiente para "' + producto.nombre + '". Disponible: ' + rest, 'error');
-        inp.value = rest;
+        mostrarToast('Stock insuficiente para "' + producto.nombre + '". Disponible: ' + formatearCantidad(rest), 'error');
+        inp.value = formatearCantidad(rest);
         return;
       }
       EstadoFacturacionUnif.itemsFacturaA.push({
         descripcion: producto.nombre,
         cantidad: cantidad,
         precioUnitario: producto.precio,
-        subtotal: cantidad * producto.precio,
+        subtotal: Math.round(cantidad * producto.precio * 100) / 100,
         productoId: pid
       });
-      inp.value = 0;
+      inp.value = '';
       renderTablaSeleccionProductosFacturaA();
       renderItemsFacturaA();
       actualizarVistaPreviaFacturaA();
@@ -15212,9 +15346,9 @@ const NombresEs = (function() {
     function obtenerStockRestanteArca(productoId, stockBase) {
       if (stockBase >= 999999) return stockBase;
       var ya = arcaItems.reduce(function(s, it) {
-        return s + (it.productoId === productoId ? it.cantidad : 0);
+        return s + (it.productoId === productoId ? (Number(it.cantidad) || 0) : 0);
       }, 0);
-      return Math.max(0, stockBase - ya);
+      return Math.max(0, _redondearCant(stockBase - ya));
     }
 
     function aplicarTopeCantidadArcaDesdeSelect() {
@@ -15227,7 +15361,7 @@ const NombresEs = (function() {
         input.removeAttribute('max');
         return;
       }
-      var stockBase = parseInt(selOpt.dataset.stock, 10);
+      var stockBase = parseFloat(selOpt.dataset.stock);
       if (isNaN(stockBase)) {
         input.removeAttribute('max');
         return;
@@ -15239,8 +15373,8 @@ const NombresEs = (function() {
       var pid = parseInt(selOpt.value, 10);
       var rest = obtenerStockRestanteArca(pid, stockBase);
       input.setAttribute('max', rest);
-      var v = parseInt(input.value, 10) || 0;
-      if (v > rest) input.value = rest > 0 ? rest : 1;
+      var v = parsearCantidad(input.value) || 0;
+      if (v > rest) input.value = formatearCantidad(rest > 0 ? rest : 1);
     }
 
     function sincronizarProductosTrasFacturaExito() {
@@ -15478,47 +15612,6 @@ const NombresEs = (function() {
     }
 
     // Renderizar tabla de productos
-    function renderProductos() {
-      const tbody = document.getElementById('tbodyProductos');
-      if (!tbody) {
-        console.error('❌ No se encontró el elemento tbodyProductos');
-        return;
-      }
-
-      console.log('📦 Renderizando productos. Total:', EstadoFacturacion.productos.length);
-
-      if (EstadoFacturacion.productos.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No hay productos cargados. Agrega productos usando el botón "+ Nuevo Producto"</td></tr>';
-        console.warn('⚠️ No hay productos para mostrar');
-        return;
-      }
-
-      tbody.innerHTML = EstadoFacturacion.productos.map(function(p) {
-        return '<tr>' +
-          '<td data-label="Producto"><strong>' + escapeHtml(p.nombre) + '</strong></td>' +
-          '<td data-label="Precio">' + formatearMonto(p.precio) + '</td>' +
-          '<td data-label="Stock">' +
-            (p.stock === 999999
-              ? '<span style="color:var(--sv-primario);">&#8734; Ilimitado</span>'
-              : p.stock <= 0
-                ? '<span style="color:var(--sv-peligro);font-weight:700;">SIN STOCK (0)</span>'
-                : p.stock <= 3
-                  ? '<span style="color:var(--sv-advertencia);font-weight:600;">&#9888; ' + p.stock + '</span>'
-                  : p.stock) +
-          '</td>' +
-          '<td data-label="Estado">' + (p.activo ? '<span style="color: var(--sv-exito);">Activo</span>' : '<span style="color: var(--sv-texto-muted);">Inactivo</span>') + '</td>' +
-          '<td data-label="Acciones">' +
-            '<div class="btn-group">' +
-              '<button class="btn btn-outline btn-sm" onclick="editarProducto(' + p.id + ')">&#9999;&#65039;</button>' +
-              '<button class="btn btn-outline btn-sm" onclick="eliminarProductoConfirm(' + p.id + ')" style="color: var(--sv-peligro);">&#128465;&#65039;</button>' +
-            '</div>' +
-          '</td>' +
-        '</tr>';
-      }).join('');
-
-      console.log('✅ Productos renderizados exitosamente');
-    }
-
     // Variable para saber si estamos editando
     let transfEditandoId = null;
 
@@ -15697,58 +15790,291 @@ const NombresEs = (function() {
         .eliminarTransferencia(id);
     }
 
-    // Modal nuevo producto
-    function abrirModalNuevoProducto() {
-      document.getElementById('modalProductoTitulo').textContent = 'Nuevo Producto';
-      document.getElementById('productoEditandoId').value = '';
-      document.getElementById('productoNombre').value = '';
-      document.getElementById('productoPrecio').value = '';
-      document.getElementById('productoStock').value = '';
-      abrirModal('modalProducto');
+    // ============================================================================
+    // MÓDULO PRODUCTOS: lista con filtros, ajuste rápido de stock, alta, edición
+    // y carga masiva (alta/actualización o reposición). Los agotados SE VEN aquí
+    // (para reponerlos); en Facturación no se ofrecen.
+    // ============================================================================
+    var ProdUI = { filtro: 'todos', acumulado: {}, temporizador: {}, modoAjuste: 'sumar', modoMasivo: 'alta', tVista: null };
+    var PROD_STOCK_BAJO = 3;
+
+    function _prodBuscar(id) {
+      return (EstadoFacturacion.productos || []).filter(function(p) { return String(p.id) === String(id); })[0];
+    }
+    function _prodEstadoStock(p) {
+      if (_prodStockInfinito(p)) return 'ilimitado';
+      var v = Number(p.stock) || 0;
+      return v <= 0 ? 'agotado' : (v <= PROD_STOCK_BAJO ? 'bajo' : 'ok');
+    }
+    var PROD_FILTROS = [
+      ['todos', 'Todos', function() { return true; }],
+      ['constock', 'Con stock', function(p) { return _prodDisponible(p); }],
+      ['agotados', 'Agotados', function(p) { return _prodEstadoStock(p) === 'agotado'; }],
+      ['bajo', 'Stock bajo', function(p) { return _prodEstadoStock(p) === 'bajo'; }],
+      ['inactivos', 'Inactivos', function(p) { return !p.activo; }]
+    ];
+    function prodFiltrar(f) { ProdUI.filtro = f; renderProductos(); }
+    /** Precio con centavos solo cuando los tiene (16.500,50 no se muestra como 16.501). */
+    function _prodPrecioTexto(v) {
+      v = Number(v) || 0;
+      return Math.round(v) === v ? formatearMonto(v) : '$' + v.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
-    // Editar producto
-    function editarProducto(id) {
-      const producto = EstadoFacturacion.productos.find(p => p.id === id);
-      if (!producto) return;
-
-      document.getElementById('modalProductoTitulo').textContent = 'Editar Producto';
-      document.getElementById('productoEditandoId').value = id;
-      document.getElementById('productoNombre').value = producto.nombre;
-      document.getElementById('productoPrecio').value = producto.precio;
-      document.getElementById('productoStock').value = producto.stock === 999999 ? '' : producto.stock;
-      abrirModal('modalProducto');
+    function _prodCeldaStock(p) {
+      if (_prodStockInfinito(p)) {
+        return '<span class="prod-stock"><span class="prod-stock-val" style="color:var(--sv-primario);">∞</span>' +
+          '<button type="button" class="btn btn-outline btn-sm" onclick="abrirAjusteStock(' + p.id + ', \'fijar\')" title="Pasar a stock controlado">Fijar</button></span>';
+      }
+      var est = _prodEstadoStock(p);
+      return '<span class="prod-stock">' +
+        '<button type="button" class="btn btn-outline btn-sm" aria-label="Quitar uno" onclick="prodPaso(' + p.id + ', -1)"' + ((Number(p.stock) || 0) < 1 ? ' disabled' : '') + '>−</button>' +
+        '<span class="prod-stock-val ' + (est === 'ok' ? '' : est) + '" id="prodStock-' + p.id + '">' + (est === 'agotado' ? '0' : formatearCantidad(p.stock)) + '</span>' +
+        '<button type="button" class="btn btn-outline btn-sm" aria-label="Sumar uno" onclick="prodPaso(' + p.id + ', 1)">+</button>' +
+        '<button type="button" class="btn btn-outline btn-sm" aria-label="Ajustar stock" title="Sumar, quitar o fijar una cantidad (admite ½)" onclick="abrirAjusteStock(' + p.id + ')">±</button>' +
+        '</span>' + (est === 'agotado' ? '<div style="font-size:.72rem;color:var(--sv-peligro);font-weight:700;">SIN STOCK</div>' : '');
     }
 
-    // Guardar producto
-    function guardarProducto(e) {
-      e.preventDefault();
-      const editandoId = document.getElementById('productoEditandoId').value;
-      const datos = {
-        nombre: document.getElementById('productoNombre').value.trim(),
-        precio: parseFloat(document.getElementById('productoPrecio').value) || 0,
-        stock: document.getElementById('productoStock').value ? parseInt(document.getElementById('productoStock').value) : 999999
-      };
+    function renderProductos() {
+      var tbody = document.getElementById('tbodyProductos');
+      if (!tbody) return;
+      var todos = EstadoFacturacion.productos || [];
 
-      if (!datos.nombre || datos.precio <= 0) {
-        mostrarToast('Complete nombre y precio', 'error');
-        return;
+      var filtros = document.getElementById('prodFiltros');
+      if (filtros) {
+        filtros.innerHTML = PROD_FILTROS.map(function(f) {
+          var n = todos.filter(f[2]).length;
+          return '<button type="button" role="tab" aria-selected="' + (ProdUI.filtro === f[0]) + '" class="btn btn-outline' + (ProdUI.filtro === f[0] ? ' activo' : '') +
+            '" onclick="prodFiltrar(\'' + f[0] + '\')">' + f[1] + ' <b>' + n + '</b></button>';
+        }).join('');
       }
 
-      mostrarLoading(true);
+      if (todos.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No hay productos cargados. Usá «+ Nuevo producto» o «Carga masiva».</td></tr>';
+        return;
+      }
+      var filtro = PROD_FILTROS.filter(function(f) { return f[0] === ProdUI.filtro; })[0] || PROD_FILTROS[0];
+      var q = normalizarTexto((document.getElementById('prodBuscar') || {}).value || '');
+      var lista = todos.filter(filtro[2]).filter(function(p) { return !q || normalizarTexto(p.nombre).indexOf(q) > -1; });
+      var orden = (document.getElementById('prodOrden') || {}).value || 'nombre';
+      lista.sort(function(a, b) {
+        if (orden === 'stock') {
+          var sa = _prodStockInfinito(a) ? Infinity : Number(a.stock) || 0, sb = _prodStockInfinito(b) ? Infinity : Number(b.stock) || 0;
+          if (sa !== sb) return sa - sb;
+        } else if (orden === 'precio') {
+          if (a.precio !== b.precio) return (Number(a.precio) || 0) - (Number(b.precio) || 0);
+        }
+        return String(a.nombre).localeCompare(String(b.nombre), 'es');
+      });
+      if (lista.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Ningún producto coincide</td></tr>';
+        return;
+      }
+      tbody.innerHTML = lista.map(function(p) {
+        return '<tr' + (p.activo ? '' : ' class="prod-inactivo"') + '>' +
+          '<td data-label="Producto"><strong>' + escapeHtml(p.nombre) + '</strong></td>' +
+          '<td data-label="Precio">' + _prodPrecioTexto(p.precio) + '</td>' +
+          '<td data-label="Stock">' + _prodCeldaStock(p) + '</td>' +
+          '<td data-label="Estado"><button type="button" class="btn btn-outline btn-sm" onclick="prodAlternarActivo(' + p.id + ')" title="Tocar para ' + (p.activo ? 'desactivar' : 'activar') + '">' +
+            (p.activo ? '<span style="color:var(--sv-exito);">● Activo</span>' : '<span style="color:var(--sv-texto-muted);">○ Inactivo</span>') + '</button></td>' +
+          '<td data-label="Acciones"><div class="btn-group">' +
+            '<button class="btn btn-outline btn-sm" aria-label="Editar" onclick="editarProducto(' + p.id + ')">&#9999;&#65039;</button>' +
+            '<button class="btn btn-outline btn-sm" aria-label="Eliminar" onclick="eliminarProductoConfirm(' + p.id + ')" style="color: var(--sv-peligro);">&#128465;&#65039;</button>' +
+          '</div></td>' +
+        '</tr>';
+      }).join('');
+    }
 
-      // Aqui habia una llamada suelta a actualizarProducto/agregarProducto,
-      // asignada a una constante que nadie usaba, ANTES de la llamada con
-      // manejadores. Es decir: el guardado se ejecutaba DOS VECES. En el alta
-      // eso significaba que cada producto nuevo se creaba DUPLICADO en la
-      // hoja, y el resultado de la primera llamada se descartaba en silencio.
-      const peticion = google.script.run
+    /** Aplica un producto devuelto por el servidor sobre el que está en memoria (mismo objeto en todos los módulos). */
+    function _prodAplicar(nuevo) {
+      var p = _prodBuscar(nuevo.id);
+      if (p) { p.stock = nuevo.stock; if (nuevo.precio !== undefined) p.precio = nuevo.precio; if (nuevo.activo !== undefined) p.activo = nuevo.activo; }
+      return p;
+    }
+
+    /** −1 / +1 al instante; los toques seguidos se juntan y se envían en un solo ajuste. */
+    function prodPaso(id, delta) {
+      var p = _prodBuscar(id);
+      if (!p || _prodStockInfinito(p)) return;
+      var nuevo = _redondearCant((Number(p.stock) || 0) + delta);
+      if (nuevo < 0) return;
+      p.stock = nuevo;
+      ProdUI.acumulado[id] = _redondearCant((ProdUI.acumulado[id] || 0) + delta);
+      renderProductos();
+      clearTimeout(ProdUI.temporizador[id]);
+      ProdUI.temporizador[id] = setTimeout(function() { _prodEnviarPaso(id); }, 700);
+    }
+    function _prodEnviarPaso(id) {
+      var delta = ProdUI.acumulado[id];
+      delete ProdUI.acumulado[id];
+      if (!delta) return;
+      google.script.run
+        .withSuccessHandler(function(r) {
+          if (r && r.success) {
+            if (!ProdUI.acumulado[id]) _prodAplicar(r.producto);   // si hay más toques en camino, manda la pantalla
+            renderProductos();
+            mostrarToast(r.producto.nombre + ': stock ' + formatearCantidad(r.producto.stock), 'success');
+          } else {
+            var p = _prodBuscar(id); if (p) p.stock = _redondearCant((Number(p.stock) || 0) - delta);
+            renderProductos();
+            mostrarToast((r && r.error) || 'No se pudo ajustar el stock', 'error');
+          }
+        })
+        .withFailureHandler(function(e) {
+          var p = _prodBuscar(id); if (p) p.stock = _redondearCant((Number(p.stock) || 0) - delta);
+          renderProductos();
+          mostrarToast('Sin conexión: el stock no se cambió (' + ((e && e.message) || e) + ')', 'error');
+        })
+        .ajustarStockProducto(id, { sumar: delta });
+    }
+
+    // ── Ajuste de stock con cantidad (admite medios) ──
+    function abrirAjusteStock(id, modo) {
+      var p = _prodBuscar(id);
+      if (!p) return;
+      document.getElementById('ajusteStockId').value = p.id;
+      document.getElementById('ajusteStockNombre').textContent = p.nombre;
+      document.getElementById('ajusteStockActual').textContent = _prodStockInfinito(p) ? 'ilimitado' : formatearCantidad(p.stock);
+      document.getElementById('ajusteStockCant').value = '';
+      prodModoAjuste(modo || (_prodStockInfinito(p) ? 'fijar' : 'sumar'));
+      abrirModal('modalAjusteStock');
+      setTimeout(function() { var c = document.getElementById('ajusteStockCant'); if (c) c.focus(); }, 50);
+    }
+    function prodModoAjuste(modo) {
+      ProdUI.modoAjuste = modo;
+      document.querySelectorAll('#modalAjusteStock .prod-modo').forEach(function(b) {
+        var on = b.dataset.modo === modo; b.classList.toggle('activo', on); b.setAttribute('aria-checked', on);
+      });
+      document.getElementById('ajusteStockCantGrupo').style.display = modo === 'ilimitado' ? 'none' : '';
+      prodVistaAjuste();
+    }
+    function _prodCalcularAjuste() {
+      var p = _prodBuscar(document.getElementById('ajusteStockId').value);
+      if (!p) return { error: 'Producto no encontrado' };
+      var modo = ProdUI.modoAjuste;
+      if (modo === 'ilimitado') return { p: p, ajuste: { ilimitado: true }, texto: 'Quedará con stock ilimitado' };
+      var c = parsearCantidad(document.getElementById('ajusteStockCant').value);
+      if (c === null) return { p: p, vacio: true };
+      if (isNaN(c) || c < 0 || (c === 0 && modo !== 'fijar')) return { p: p, error: 'Cantidad no válida (ej.: 10 · 2,5 · ½)' };
+      var actual = _prodStockInfinito(p) ? null : (Number(p.stock) || 0);
+      if (modo === 'fijar') return { p: p, ajuste: { fijar: c }, texto: (actual === null ? '∞' : formatearCantidad(actual)) + ' → ' + formatearCantidad(c) };
+      if (actual === null) return { p: p, error: 'Es de stock ilimitado: usá «Dejar en» primero' };
+      var nuevo = _redondearCant(actual + (modo === 'restar' ? -c : c));
+      if (nuevo < 0) return { p: p, error: 'No alcanza: hay ' + formatearCantidad(actual) };
+      return { p: p, ajuste: { sumar: modo === 'restar' ? -c : c }, texto: formatearCantidad(actual) + ' → ' + formatearCantidad(nuevo) };
+    }
+    function prodVistaAjuste() {
+      var r = _prodCalcularAjuste(), el = document.getElementById('ajusteStockVista');
+      el.style.color = r.error ? 'var(--sv-peligro)' : 'var(--sv-texto)';
+      el.textContent = r.error || r.texto || '';
+    }
+    function guardarAjusteStock() {
+      var r = _prodCalcularAjuste();
+      if (r.vacio) { mostrarToast('Escribí la cantidad', 'warning'); return; }
+      if (r.error) { mostrarToast(r.error, 'error'); return; }
+      mostrarLoading(true);
+      google.script.run
+        .withSuccessHandler(function(res) {
+          mostrarLoading(false);
+          if (res && res.success) {
+            _prodAplicar(res.producto);
+            cerrarModal('modalAjusteStock');
+            renderProductos();
+            mostrarToast(res.producto.nombre + ': stock ' + (_prodStockInfinito(res.producto) ? 'ilimitado' : formatearCantidad(res.producto.stock)), 'success');
+          } else {
+            mostrarToast((res && res.error) || 'No se pudo ajustar', 'error');
+          }
+        })
+        .withFailureHandler(function(e) { mostrarLoading(false); mostrarToast('Error: ' + ((e && e.message) || e), 'error'); })
+        .ajustarStockProducto(r.p.id, r.ajuste);
+    }
+
+    function prodAlternarActivo(id) {
+      var p = _prodBuscar(id);
+      if (!p) return;
+      var nuevo = !p.activo;
+      p.activo = nuevo;
+      renderProductos();
+      google.script.run
+        .withSuccessHandler(function(r) {
+          if (!(r && r.success)) { p.activo = !nuevo; renderProductos(); mostrarToast((r && r.error) || 'No se pudo cambiar', 'error'); }
+          else mostrarToast(p.nombre + (nuevo ? ' activado' : ' desactivado: no se ofrece al facturar'), 'success');
+        })
+        .withFailureHandler(function(e) { p.activo = !nuevo; renderProductos(); mostrarToast('Error: ' + ((e && e.message) || e), 'error'); })
+        .actualizarProducto(p.id, { activo: nuevo });
+    }
+
+    // ── Alta y edición ──
+    function _prodPrepararModal(p) {
+      document.getElementById('modalProductoTitulo').textContent = p ? 'Editar producto' : 'Nuevo producto';
+      document.getElementById('productoEditandoId').value = p ? p.id : '';
+      document.getElementById('productoNombre').value = p ? p.nombre : '';
+      document.getElementById('productoPrecio').value = p ? String(p.precio).replace('.', ',') : '';
+      var inf = p ? _prodStockInfinito(p) : false;
+      document.getElementById('productoIlimitado').checked = inf;
+      document.getElementById('productoStock').value = p && !inf ? formatearCantidad(p.stock) : '';
+      document.getElementById('productoActivo').checked = p ? !!p.activo : true;
+      document.getElementById('productoActivoGrupo').style.display = p ? '' : 'none';
+      document.getElementById('productoGuardarOtro').style.display = p ? 'none' : '';
+      prodAlternarIlimitado(); prodVistaPrecio(); prodAvisoNombre();
+    }
+    function abrirModalNuevoProducto() {
+      _prodPrepararModal(null);
+      abrirModal('modalProducto');
+      setTimeout(function() { document.getElementById('productoNombre').focus(); }, 50);
+    }
+    function editarProducto(id) {
+      var p = _prodBuscar(id);
+      if (!p) return;
+      _prodPrepararModal(p);
+      abrirModal('modalProducto');
+    }
+    function prodAlternarIlimitado() {
+      var inf = document.getElementById('productoIlimitado').checked;
+      var st = document.getElementById('productoStock');
+      st.disabled = inf; st.parentElement.querySelector('button').disabled = inf;
+      if (inf) st.value = '';
+    }
+    function prodVistaPrecio() {
+      var v = parsearPrecioProd(document.getElementById('productoPrecio').value);
+      var el = document.getElementById('productoPrecioVista');
+      el.classList.toggle('mal', v !== null && isNaN(v));
+      el.textContent = v === null ? '' : (isNaN(v) ? 'precio no válido' : '= ' + formatearMonto(v));
+    }
+    function _prodDuplicado(nombre, excluirId) {
+      var n = normalizarTexto(nombre);
+      return (EstadoFacturacion.productos || []).filter(function(p) {
+        return normalizarTexto(p.nombre) === n && String(p.id) !== String(excluirId);
+      })[0];
+    }
+    function prodAvisoNombre() {
+      var nombre = document.getElementById('productoNombre').value.trim();
+      var dup = nombre ? _prodDuplicado(nombre, document.getElementById('productoEditandoId').value) : null;
+      document.getElementById('productoNombreAviso').textContent = dup ? '⚠ Ya existe «' + dup.nombre + '»' : '';
+    }
+    function guardarProducto(e, otro) {
+      if (e && e.preventDefault) e.preventDefault();
+      var editandoId = document.getElementById('productoEditandoId').value;
+      var nombre = document.getElementById('productoNombre').value.trim();
+      var precio = parsearPrecioProd(document.getElementById('productoPrecio').value);
+      var inf = document.getElementById('productoIlimitado').checked;
+      var stock = inf ? 999999 : parsearCantidad(document.getElementById('productoStock').value);
+      if (!nombre) { mostrarToast('Falta el nombre', 'error'); return; }
+      if (precio === null || isNaN(precio) || precio <= 0) { mostrarToast('Precio no válido. Ej.: 15000 · 15.000 · 15.000,50', 'error'); return; }
+      if (stock === null) stock = 0;
+      if (isNaN(stock) || stock < 0) { mostrarToast('Stock no válido. Ej.: 24 · 12,5', 'error'); return; }
+      if (_prodDuplicado(nombre, editandoId)) { mostrarToast('Ya existe un producto con ese nombre', 'error'); return; }
+      var datos = { nombre: nombre, precio: precio, stock: stock };
+      if (editandoId) datos.activo = document.getElementById('productoActivo').checked;
+
+      mostrarLoading(true);
+      var peticion = google.script.run
         .withSuccessHandler(function(result) {
           mostrarLoading(false);
           if (result && result.success) {
-            cerrarModal('modalProducto');
-            cargarDatosFacturacion();
-            mostrarToast('Producto guardado', 'success');
+            mostrarToast(editandoId ? 'Producto actualizado' : '«' + nombre + '» agregado', 'success');
+            if (otro) { _prodPrepararModal(null); document.getElementById('productoNombre').focus(); }
+            else cerrarModal('modalProducto');
+            cargarDatosFacturacion(true);
           } else {
             mostrarToast((result && result.error) || 'No se pudo guardar el producto', 'error');
           }
@@ -15757,25 +16083,23 @@ const NombresEs = (function() {
           mostrarLoading(false);
           mostrarToast('Error: ' + ((error && error.message) || error), 'error');
         });
-
-      if (editandoId) {
-        peticion.actualizarProducto(parseInt(editandoId, 10), datos);
-      } else {
-        peticion.agregarProducto(datos);
-      }
+      if (editandoId) peticion.actualizarProducto(parseInt(editandoId, 10), datos);
+      else peticion.agregarProducto(datos);
     }
 
-    // Eliminar producto
     function eliminarProductoConfirm(id) {
-      if (!confirm('¿Eliminar este producto?')) return;
-
+      var p = _prodBuscar(id);
+      if (!confirm('¿Eliminar «' + (p ? p.nombre : 'este producto') + '»?\n\nSi solo está agotado, mejor dejalo: así se puede reponer.' +
+                   '\nSi ya no se vende, también podés desactivarlo.')) return;
       mostrarLoading(true);
       google.script.run
         .withSuccessHandler(function(result) {
           mostrarLoading(false);
-          if (result.success) {
-            cargarDatosFacturacion();
+          if (result && result.success) {
+            cargarDatosFacturacion(true);
             mostrarToast('Producto eliminado', 'success');
+          } else {
+            mostrarToast((result && result.error) || 'No se pudo eliminar', 'error');
           }
         })
         .withFailureHandler(function(error) {
@@ -15785,98 +16109,154 @@ const NombresEs = (function() {
         .eliminarProducto(id);
     }
 
-    // Carga masiva de productos
-    function abrirModalCargaMasiva() {
+    function exportarProductosCSV() {
+      var filas = [['NOMBRE', 'PRECIO', 'STOCK', 'ACTIVO']].concat((EstadoFacturacion.productos || []).map(function(p) {
+        return [p.nombre, String(p.precio).replace('.', ','), _prodStockInfinito(p) ? '' : String(p.stock).replace('.', ','), p.activo ? 'SI' : 'NO'];
+      }));
+      var csv = '﻿' + filas.map(function(f) {
+        return f.map(function(c) { c = String(c); return /[";\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(';');
+      }).join('\r\n');
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'productos_' + obtenerFechaLocal() + '.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
+    }
+
+    // ── Carga masiva ──
+    var PROD_AYUDA_MASIVO = {
+      alta: 'Una línea por producto: <b>Nombre ; Precio ; Stock</b> (el stock es opcional: vacío = ilimitado).<br>' +
+            'Se puede pegar desde Excel (columnas). Si el nombre ya existe, se <b>actualiza</b> su precio y su stock.<br>' +
+            'Ej.: <code>FERTILIZANTE NPK 15-15-15 ; 15.000 ; 40</code> · <code>SEMILLA MAIZ ; 25000</code>',
+      reponer: 'Una línea por producto: <b>Nombre ; Cantidad que llegó</b> (admite medios: 2,5 · ½).<br>' +
+               'Se <b>suma</b> al stock actual. Ej.: <code>SEMILLA MAIZ ; 10</code> · <code>HERBICIDA GLIFOSATO ; 2,5</code>'
+    };
+    function abrirModalCargaMasiva(modo) {
       document.getElementById('textoCargaMasiva').value = '';
-      document.getElementById('previewCargaMasiva').innerHTML = '';
+      prodModoMasivo(modo || 'alta');
       abrirModal('modalCargaMasiva');
     }
-
-    function previsualizarCargaMasiva() {
-      const texto = document.getElementById('textoCargaMasiva').value.trim();
-      if (!texto) {
-        mostrarToast('Pegue los productos primero', 'error');
-        return;
-      }
-
-      const lineas = texto.split('\n').filter(l => l.trim());
-      const productos = [];
-      const errores = [];
-
-      lineas.forEach((linea, idx) => {
-        const partes = linea.split(',').map(p => p.trim());
-        if (partes.length >= 2) {
-          const nombre = partes[0];
-          const precio = parseFloat(partes[1].replace(/[^\d.,]/g, '').replace(',', '.'));
-          if (nombre && !isNaN(precio) && precio > 0) {
-            productos.push({ nombre, precio, stock: 999999 });
-          } else {
-            errores.push('Linea ' + (idx + 1) + ': formato invalido');
-          }
-        } else {
-          errores.push('Linea ' + (idx + 1) + ': faltan datos');
-        }
+    function prodModoMasivo(modo) {
+      ProdUI.modoMasivo = modo;
+      document.querySelectorAll('#modalCargaMasiva .prod-modo-masivo').forEach(function(b) {
+        var on = b.dataset.modo === modo; b.classList.toggle('activo', on); b.setAttribute('aria-checked', on);
       });
-
-      var html = '<div style="padding: 0.5rem; background: var(--sv-superficie-elevada); border-radius: var(--sv-radius);">';
-      html += '<strong>' + productos.length + ' productos validos</strong>';
-      if (errores.length > 0) {
-        html += '<span style="color: var(--sv-peligro);"> (' + errores.length + ' errores)</span>';
-      }
-      html += '<div style="max-height: 150px; overflow-y: auto; margin-top: 0.5rem; font-size: 0.875rem;">';
-      productos.forEach(function(p) {
-        html += '<div>' + escapeHtml(p.nombre) + ' - ' + formatearMonto(p.precio) + '</div>';
-      });
-      html += '</div></div>';
-
-      document.getElementById('previewCargaMasiva').innerHTML = html;
+      document.getElementById('cargaMasivaTitulo').textContent = modo === 'reponer' ? 'Reponer stock' : 'Carga masiva de productos';
+      document.getElementById('cargaMasivaAyuda').innerHTML = PROD_AYUDA_MASIVO[modo];
+      previsualizarCargaMasiva();
     }
-
-    function ejecutarCargaMasiva() {
-      const texto = document.getElementById('textoCargaMasiva').value.trim();
-      if (!texto) {
-        mostrarToast('Pegue los productos primero', 'error');
-        return;
-      }
-
-      const lineas = texto.split('\n').filter(l => l.trim());
-      const productos = [];
-
-      lineas.forEach(linea => {
-        const partes = linea.split(',').map(p => p.trim());
-        if (partes.length >= 2) {
-          const nombre = partes[0];
-          const precio = parseFloat(partes[1].replace(/[^\d.,]/g, '').replace(',', '.'));
-          if (nombre && !isNaN(precio) && precio > 0) {
-            productos.push({ nombre: nombre.toUpperCase(), precio, stock: 999999, activo: true });
+    function programarVistaCargaMasiva() {
+      clearTimeout(ProdUI.tVista);
+      ProdUI.tVista = setTimeout(previsualizarCargaMasiva, 250);
+    }
+    /** Separa una línea: tabulación (Excel) → «;» → «,». */
+    function _prodPartirLinea(linea) {
+      var sep = linea.indexOf('\t') > -1 ? '\t' : (linea.indexOf(';') > -1 ? ';' : ',');
+      return linea.split(sep).map(function(x) { return x.trim().replace(/^"|"$/g, ''); });
+    }
+    /** Analiza el texto contra los productos actuales. Devuelve filas con estado. */
+    function _prodAnalizarMasivo(texto, modo) {
+      var porNombre = {};
+      (EstadoFacturacion.productos || []).forEach(function(p) { porNombre[normalizarTexto(p.nombre)] = p; });
+      var vistos = {}, filas = [];
+      texto.split(/\r?\n/).forEach(function(linea, i) {
+        if (!linea.trim()) return;
+        var c = _prodPartirLinea(linea);
+        var f = { linea: i + 1, nombre: c[0] || '' };
+        if (i === 0 && /^nombre$/i.test(f.nombre)) return;   // encabezado (p. ej. del CSV exportado)
+        var clave = normalizarTexto(f.nombre);
+        var ex = porNombre[clave];
+        if (!clave) { f.error = 'sin nombre'; }
+        else if (vistos[clave]) { f.error = 'repetido en la lista'; }
+        vistos[clave] = true;
+        if (!f.error && modo === 'reponer') {
+          var cant = parsearCantidad(c[1]);
+          if (cant === null || isNaN(cant) || cant <= 0) f.error = 'cantidad no válida';
+          else if (!ex) f.error = 'no existe ese producto';
+          else if (_prodStockInfinito(ex)) f.error = 'tiene stock ilimitado';
+          else { f.cantidad = cant; f.estado = 'repone'; f.detalle = formatearCantidad(ex.stock) + ' → ' + formatearCantidad(_redondearCant((Number(ex.stock) || 0) + cant)); f.nombre = ex.nombre; }
+        } else if (!f.error) {
+          var precio = parsearPrecioProd(c[1]);
+          var stock = c.length > 2 ? parsearCantidad(c[2]) : null;
+          if (precio !== null && (isNaN(precio) || precio <= 0)) f.error = 'precio no válido';
+          else if (stock !== null && (isNaN(stock) || stock < 0)) f.error = 'stock no válido';
+          else if (!ex && precio === null) f.error = 'producto nuevo sin precio';
+          else {
+            if (precio !== null) f.precio = precio;
+            if (stock !== null) f.stock = stock;
+            if (ex) {
+              var cambios = [];
+              if (precio !== null && precio !== Number(ex.precio)) cambios.push('precio ' + formatearMonto(ex.precio) + ' → ' + formatearMonto(precio));
+              if (stock !== null && stock !== Number(ex.stock)) cambios.push('stock ' + (_prodStockInfinito(ex) ? '∞' : formatearCantidad(ex.stock)) + ' → ' + formatearCantidad(stock));
+              f.estado = cambios.length ? 'actualiza' : 'igual';
+              f.detalle = cambios.join(' · ') || 'sin cambios';
+              f.nombre = ex.nombre;
+            } else {
+              f.estado = 'nuevo';
+              f.detalle = formatearMonto(precio) + ' · stock ' + (stock === null ? '∞' : formatearCantidad(stock));
+            }
           }
         }
+        filas.push(f);
       });
-
-      if (productos.length === 0) {
-        mostrarToast('No hay productos validos para guardar', 'error');
-        return;
-      }
-
-      if (!confirm('¿Guardar ' + productos.length + ' productos?')) return;
-
+      return filas;
+    }
+    function previsualizarCargaMasiva() {
+      var cont = document.getElementById('previewCargaMasiva');
+      var btn = document.getElementById('btnGuardarCargaMasiva');
+      var filas = _prodAnalizarMasivo(document.getElementById('textoCargaMasiva').value, ProdUI.modoMasivo);
+      var validas = filas.filter(function(f) { return !f.error && f.estado !== 'igual'; });
+      btn.disabled = validas.length === 0;
+      btn.textContent = validas.length ? 'Guardar ' + validas.length + (validas.length === 1 ? ' línea' : ' líneas') : 'Guardar';
+      if (!filas.length) { cont.innerHTML = ''; return; }
+      var et = { nuevo: ['ok', 'Nuevo'], actualiza: ['upd', 'Actualiza'], repone: ['upd', 'Repone'], igual: ['', 'Igual'] };
+      var cuenta = function(e) { return filas.filter(function(f) { return f.estado === e; }).length; };
+      var errores = filas.filter(function(f) { return f.error; }).length;
+      cont.innerHTML = '<div style="font-size:.85rem;margin-bottom:.35rem;">' +
+        (ProdUI.modoMasivo === 'reponer' ? '<b>' + cuenta('repone') + '</b> a reponer' : '<b>' + cuenta('nuevo') + '</b> nuevos · <b>' + cuenta('actualiza') + '</b> a actualizar') +
+        (cuenta('igual') ? ' · ' + cuenta('igual') + ' sin cambios' : '') +
+        (errores ? ' · <span style="color:var(--sv-peligro);"><b>' + errores + '</b> con error (no se guardan)</span>' : '') + '</div>' +
+        '<div style="max-height:240px;overflow:auto;"><table class="prod-tabla-vista"><thead><tr><th>Línea</th><th>Producto</th><th>Qué pasa</th></tr></thead><tbody>' +
+        filas.map(function(f) {
+          var e = f.error ? ['err', 'Error'] : et[f.estado];
+          return '<tr><td>' + f.linea + '</td><td>' + escapeHtml(f.nombre || '—') + '</td><td class="' + e[0] + '"><b>' + e[1] + '</b> · ' + escapeHtml(f.error || f.detalle || '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    function ejecutarCargaMasiva() {
+      var modo = ProdUI.modoMasivo;
+      var filas = _prodAnalizarMasivo(document.getElementById('textoCargaMasiva').value, modo)
+        .filter(function(f) { return !f.error && f.estado !== 'igual'; })
+        .map(function(f) {
+          return modo === 'reponer' ? { nombre: f.nombre, cantidad: f.cantidad } : { nombre: f.nombre, precio: f.precio, stock: f.stock };
+        });
+      if (!filas.length) { mostrarToast('No hay líneas válidas para guardar', 'error'); return; }
       mostrarLoading(true);
       google.script.run
-        .withSuccessHandler(function(result) {
+        .withSuccessHandler(function(r) {
           mostrarLoading(false);
-          if (result.success) {
-            cerrarModal('modalCargaMasiva');
-            cargarDatosFacturacion();
-            mostrarToast(result.agregados + ' productos agregados', 'success');
+          if (r && r.success) {
+            if (r.productos) actualizarProductosLocal(r.productos);
+            renderProductos();
+            var partes = [];
+            if (r.creados) partes.push(r.creados + ' nuevos');
+            if (r.actualizados) partes.push(r.actualizados + ' actualizados');
+            if (r.repuestos) partes.push(r.repuestos + ' repuestos');
+            mostrarToast((partes.join(' · ') || 'Sin cambios') + (r.errores && r.errores.length ? ' · ' + r.errores.length + ' con error' : ''), r.errores && r.errores.length ? 'warning' : 'success');
+            if (r.errores && r.errores.length) {
+              document.getElementById('previewCargaMasiva').innerHTML = '<div style="color:var(--sv-peligro);font-size:.85rem;">' +
+                r.errores.map(escapeHtml).join('<br>') + '</div>';
+            } else {
+              cerrarModal('modalCargaMasiva');
+            }
           } else {
-            mostrarToast(result.error, 'error');
+            mostrarToast((r && r.error) || 'No se pudo guardar', 'error');
           }
         })
         .withFailureHandler(function(error) {
           mostrarLoading(false);
-          mostrarToast('Error: ' + error.message, 'error');
+          mostrarToast('Error: ' + ((error && error.message) || error), 'error');
         })
-        .agregarProductosMasivo(productos);
+        .guardarProductosLote(filas, modo);
     }
 
     // ============================================================================
@@ -15948,7 +16328,9 @@ const NombresEs = (function() {
 
     function asignarProducto() {
       const select = document.getElementById('selectProductoAsignar');
-      const cantidad = parseInt(document.getElementById('cantidadProductoAsignar').value) || 1;
+      let cantidad = parsearCantidad(document.getElementById('cantidadProductoAsignar').value);
+      if (cantidad === null) cantidad = 1;
+      if (isNaN(cantidad) || cantidad <= 0) { mostrarToast('Cantidad no válida (ej.: 2 · 1,5 · ½)', 'error'); return; }
 
       if (!select.value) {
         mostrarToast('Seleccione un producto', 'error');
@@ -15961,9 +16343,9 @@ const NombresEs = (function() {
       if (!producto) return;
 
       // Verificar stock disponible
-      const yaAsignado = productosParaAsignar.filter(p => p.id === producto.id).reduce((sum, p) => sum + p.cantidad, 0);
-      if (producto.stock !== 999999 && (yaAsignado + cantidad) > producto.stock) {
-        mostrarToast('Stock insuficiente. Disponible: ' + (producto.stock - yaAsignado), 'error');
+      const yaAsignado = _redondearCant(productosParaAsignar.filter(p => p.id === producto.id).reduce((sum, p) => sum + p.cantidad, 0));
+      if (producto.stock !== 999999 && _redondearCant(yaAsignado + cantidad) > producto.stock) {
+        mostrarToast('Stock insuficiente. Disponible: ' + formatearCantidad(_redondearCant(producto.stock - yaAsignado)), 'error');
         return;
       }
 
@@ -15972,7 +16354,7 @@ const NombresEs = (function() {
         nombre: producto.nombre,
         precio: producto.precio,
         cantidad: cantidad,
-        subtotal: producto.precio * cantidad
+        subtotal: Math.round(producto.precio * cantidad * 100) / 100
       });
 
       renderProductosAsignados();
@@ -15995,7 +16377,7 @@ const NombresEs = (function() {
             productosParaAsignar.map(function(p, idx) {
               return '<tr>' +
                 '<td>' + escapeHtml(p.nombre) + '</td>' +
-                '<td>' + p.cantidad + '</td>' +
+                '<td>' + formatearCantidad(p.cantidad) + '</td>' +
                 '<td>' + formatearMonto(p.subtotal) + '</td>' +
                 '<td><button class="btn btn-outline btn-sm" onclick="quitarProductoAsignado(' + idx + ')" style="color: var(--sv-peligro);">&#10005;</button></td>' +
               '</tr>';
@@ -16725,9 +17107,10 @@ const NombresEs = (function() {
         EstadoFacturacion.productos.filter(function(p) { return p.activo && p.precio > 0; }).forEach(function(p) {
           var esInfinito = (p.stock === 999999 || p.stock === undefined || p.stock === null || p.stock === '');
           var sinStock = !esInfinito && p.stock <= 0;
+          if (sinStock) return;   // agotado: no se ofrece (se repone en Productos)
           var opt = document.createElement('option');
           opt.value = p.id;
-          var stockInfo = esInfinito ? ' (∞)' : ' (stock: ' + p.stock + ')';
+          var stockInfo = esInfinito ? ' (∞)' : ' (stock: ' + formatearCantidad(p.stock) + ')';
           opt.textContent = p.nombre + ' - $' + p.precio.toLocaleString('es-AR') + stockInfo;
           opt.dataset.precio = p.precio;
           opt.dataset.nombre = p.nombre;
@@ -16758,7 +17141,12 @@ const NombresEs = (function() {
 
     function agregarItemFactura() {
       var select = document.getElementById('arcaProducto');
-      var cantidad = parseInt(document.getElementById('arcaCantidad').value) || 1;
+      var cantidad = parsearCantidad(document.getElementById('arcaCantidad').value);
+      if (cantidad === null) cantidad = 1;
+      if (isNaN(cantidad) || cantidad <= 0) {
+        mostrarToast('Cantidad no válida (ej.: 2 · 1,5 · ½)', 'error');
+        return;
+      }
       var precioUnit = parseFloat(document.getElementById('arcaPrecioUnit').value) || 0;
       var selOpt = select.options[select.selectedIndex];
       var cbteTipo = parseInt(document.getElementById('arcaCbteTipo').value);
@@ -16782,14 +17170,11 @@ const NombresEs = (function() {
 
       // Para Factura A, validar stock disponible si el producto tiene ID
       if (cbteTipo === 1 && productoId) {
-        var stockDisponible = selOpt && selOpt.dataset.stock !== undefined ? parseInt(selOpt.dataset.stock) : 999999;
+        var stockDisponible = selOpt && selOpt.dataset.stock !== undefined ? parseFloat(selOpt.dataset.stock) : 999999;
         if (stockDisponible !== 999999) {
-          var yaEnFactura = arcaItems.reduce(function(sum, item) {
-            return sum + (item.productoId === productoId ? item.cantidad : 0);
-          }, 0);
-          var stockRestante = stockDisponible - yaEnFactura;
+          var stockRestante = obtenerStockRestanteArca(productoId, stockDisponible);
           if (stockRestante < cantidad) {
-            mostrarToast('Stock insuficiente para "' + descripcion + '". Disponible: ' + stockRestante, 'error');
+            mostrarToast('Stock insuficiente para "' + descripcion + '". Disponible: ' + formatearCantidad(stockRestante), 'error');
             return;
           }
         }
@@ -16799,7 +17184,7 @@ const NombresEs = (function() {
         cantidad: cantidad,
         descripcion: descripcion,
         precioUnit: precioUnit,
-        subtotal: cantidad * precioUnit,
+        subtotal: Math.round(cantidad * precioUnit * 100) / 100,
         productoId: productoId
       });
 
@@ -16828,7 +17213,7 @@ const NombresEs = (function() {
       }
       tbody.innerHTML = arcaItems.map(function(item, i) {
         return '<tr>' +
-          '<td data-label="Cant.">' + item.cantidad + '</td>' +
+          '<td data-label="Cant.">' + formatearCantidad(item.cantidad) + '</td>' +
           '<td data-label="Descripción">' + escapeHtml(item.descripcion) + '</td>' +
           '<td data-label="P.Unit" style="text-align:right">$' + item.precioUnit.toLocaleString('es-AR', {minimumFractionDigits:2}) + '</td>' +
           '<td data-label="Subtotal" style="text-align:right">$' + item.subtotal.toLocaleString('es-AR', {minimumFractionDigits:2}) + '</td>' +
@@ -19606,7 +19991,7 @@ const NombresEs = (function() {
           var select = document.getElementById('arcaProducto');
           var sel = select && select.options[select.selectedIndex];
           if (!sel || !sel.value || sel.value === 'manual') return;
-          var stockBase = parseInt(sel.dataset.stock, 10);
+          var stockBase = parseFloat(sel.dataset.stock);
           if (isNaN(stockBase) || stockBase >= 999999) return;
           var pid = parseInt(sel.value, 10);
           var rest = obtenerStockRestanteArca(pid, stockBase);
@@ -19621,7 +20006,7 @@ const NombresEs = (function() {
           if (sel && sel.value) {
             aplicarTopeCantidadFacturaADesdeSelect();
             var p = EstadoFacturacionUnif.productos.find(function(x) { return String(x.id) === String(sel.value); });
-            if (p && p.stock !== 999999) {
+            if (p && !_prodStockInfinito(p)) {
               var rest = obtenerStockRestanteFacturaA(p.id, p.stock);
               validarStockEnVivo(this, rest, false);
             }
@@ -19918,10 +20303,14 @@ const NombresEs = (function() {
 
       // Cargar productos en select
       const select = document.getElementById('facturaAProducto');
+      // Sin los agotados: no se pueden facturar (se reponen en Productos)
       select.innerHTML = '<option value="">Seleccionar...</option>' +
-        EstadoFacturacionUnif.productos.map(function(p) {
-          return '<option value="' + p.id + '">' + escapeHtml(p.nombre) + ' - ' + formatearMonto(p.precio) + '</option>';
+        EstadoFacturacionUnif.productos.filter(function(p) { return p.activo !== false && _prodDisponible(p); }).map(function(p) {
+          return '<option value="' + p.id + '">' + escapeHtml(p.nombre) + ' - ' + formatearMonto(p.precio) +
+            (_prodStockInfinito(p) ? '' : ' (stock: ' + formatearCantidad(p.stock) + ')') + '</option>';
         }).join('');
+      var buscA = document.getElementById('facturaABuscar');
+      if (buscA) buscA.value = '';
 
       // Listener para autocompletar precio
       select.onchange = function() {
@@ -19944,7 +20333,8 @@ const NombresEs = (function() {
 
     function agregarProductoFacturaA() {
       const selectProd = document.getElementById('facturaAProducto');
-      const cantidad = parseInt(document.getElementById('facturaACantidad').value) || 1;
+      let cantidad = parsearCantidad(document.getElementById('facturaACantidad').value);
+      if (cantidad === null) cantidad = 1;
       const precioUnit = parseFloat(document.getElementById('facturaAPrecio').value) || 0;
 
       let descripcion = '';
@@ -19956,8 +20346,8 @@ const NombresEs = (function() {
         productoId = producto ? producto.id : null;
         if (producto && producto.stock !== 999999) {
           const rest = obtenerStockRestanteFacturaA(producto.id, producto.stock);
-          if (cantidad > rest) {
-            mostrarToast('Stock insuficiente. Disponible: ' + rest, 'error');
+          if (!isNaN(cantidad) && cantidad > rest) {
+            mostrarToast('Stock insuficiente. Disponible: ' + formatearCantidad(rest), 'error');
             return;
           }
         }
@@ -19975,8 +20365,8 @@ const NombresEs = (function() {
         return;
       }
 
-      if (cantidad <= 0) {
-        mostrarToast('Ingrese una cantidad válida', 'error');
+      if (isNaN(cantidad) || cantidad <= 0) {
+        mostrarToast('Ingrese una cantidad válida (ej.: 2 · 1,5 · ½)', 'error');
         return;
       }
 
@@ -19984,7 +20374,7 @@ const NombresEs = (function() {
         descripcion: descripcion,
         cantidad: cantidad,
         precioUnitario: precioUnit,
-        subtotal: cantidad * precioUnit,
+        subtotal: Math.round(cantidad * precioUnit * 100) / 100,
         productoId: productoId
       });
 
@@ -20020,7 +20410,7 @@ const NombresEs = (function() {
       emptyDiv.style.display = 'none';
       tbody.innerHTML = EstadoFacturacionUnif.itemsFacturaA.map(function(item, i) {
         return '<tr>' +
-          '<td>' + item.cantidad + '</td>' +
+          '<td>' + formatearCantidad(item.cantidad) + '</td>' +
           '<td>' + escapeHtml(item.descripcion) + '</td>' +
           '<td style="text-align:right">' + formatearMonto(item.precioUnitario) + '</td>' +
           '<td style="text-align:right"><strong>' + formatearMonto(item.subtotal) + '</strong></td>' +

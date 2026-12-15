@@ -529,8 +529,11 @@ const ProductosRepository = {
     const hoja = this.getHoja();
     const dataRange = hoja.getDataRange().getValues();
 
+    // El ID se compara como NÚMERO: desde la pantalla puede llegar como texto
+    // ("12") y con === no coincidía nunca, así que se «guardaba» sin cambiar nada.
+    const idNum = Number(id);
     for (let i = 1; i < dataRange.length; i++) {
-      if (dataRange[i][CONFIG_FACTURACION.COLS_PRODUCTOS.ID] === id) {
+      if (Number(dataRange[i][CONFIG_FACTURACION.COLS_PRODUCTOS.ID]) === idNum) {
         if (datos.nombre !== undefined) {
           hoja.getRange(i + 1, CONFIG_FACTURACION.COLS_PRODUCTOS.NOMBRE + 1).setValue(datos.nombre);
         }
@@ -538,7 +541,7 @@ const ProductosRepository = {
           hoja.getRange(i + 1, CONFIG_FACTURACION.COLS_PRODUCTOS.PRECIO + 1).setValue(datos.precio);
         }
         if (datos.stock !== undefined) {
-          hoja.getRange(i + 1, CONFIG_FACTURACION.COLS_PRODUCTOS.STOCK + 1).setValue(datos.stock);
+          hoja.getRange(i + 1, CONFIG_FACTURACION.COLS_PRODUCTOS.STOCK + 1).setValue(redondearCantidad(datos.stock));
         }
         if (datos.activo !== undefined) {
           hoja.getRange(i + 1, CONFIG_FACTURACION.COLS_PRODUCTOS.ACTIVO + 1).setValue(datos.activo);
@@ -555,9 +558,10 @@ const ProductosRepository = {
   eliminar: function(id) {
     const hoja = this.getHoja();
     const datos = hoja.getDataRange().getValues();
+    const idNum = Number(id);
 
     for (let i = 1; i < datos.length; i++) {
-      if (datos[i][CONFIG_FACTURACION.COLS_PRODUCTOS.ID] === id) {
+      if (Number(datos[i][CONFIG_FACTURACION.COLS_PRODUCTOS.ID]) === idNum) {
         hoja.deleteRow(i + 1);
         return true;
       }
@@ -631,7 +635,7 @@ const ProductosRepository = {
       const id = Number(items[i] && items[i].id);
       const cant = Number(items[i] && items[i].cantidad) || 0;
       if (!id || cant <= 0) continue;
-      pedido[id] = (pedido[id] || 0) + cant;
+      pedido[id] = redondearCantidad((pedido[id] || 0) + cant);
     }
     const ids = Object.keys(pedido);
     if (ids.length === 0) {
@@ -681,7 +685,7 @@ const ProductosRepository = {
         id: id,
         nombre: nombre,
         anterior: stockActual,
-        nuevo: stockActual - cantidad
+        nuevo: redondearCantidad(stockActual - cantidad)
       });
     }
 
@@ -747,7 +751,7 @@ const ProductosRepository = {
     const cantidadesPorId = {};
     for (const prod of productosConCantidad) {
       const id = prod.id;
-      cantidadesPorId[id] = (cantidadesPorId[id] || 0) + (prod.cantidad || 1);
+      cantidadesPorId[id] = redondearCantidad((cantidadesPorId[id] || 0) + (Number(prod.cantidad) || 1));
     }
 
     const hoja = this.getHoja();
@@ -760,8 +764,8 @@ const ProductosRepository = {
       let encontrado = false;
 
       for (let i = 1; i < dataRange.length; i++) {
-        if (dataRange[i][CONFIG_FACTURACION.COLS_PRODUCTOS.ID] === id) {
-          const stockActual = dataRange[i][CONFIG_FACTURACION.COLS_PRODUCTOS.STOCK];
+        if (Number(dataRange[i][CONFIG_FACTURACION.COLS_PRODUCTOS.ID]) === id) {
+          const stockActual = Number(dataRange[i][CONFIG_FACTURACION.COLS_PRODUCTOS.STOCK]);
           const nombre = dataRange[i][CONFIG_FACTURACION.COLS_PRODUCTOS.NOMBRE];
           encontrado = true;
           // Stock ilimitado: siempre ok
@@ -857,8 +861,22 @@ function marcarTransferenciaFacturada(id) {
 /**
  * CRUD de productos
  */
+/** Devuelve el producto (otro que excluirId) con el mismo nombre normalizado, o null. */
+function _productoConMismoNombre(nombre, excluirId) {
+  const clave = normalizarString(nombre);
+  if (!clave) return null;
+  return ProductosRepository.obtenerTodos().find(function(p) {
+    return normalizarString(p.nombre) === clave && Number(p.id) !== Number(excluirId);
+  }) || null;
+}
+
 function agregarProducto(datos) {
   try {
+    datos = datos || {};
+    if (!String(datos.nombre || '').trim()) return { success: false, error: 'Falta el nombre del producto' };
+    const dup = _productoConMismoNombre(datos.nombre, null);
+    if (dup) return { success: false, error: 'Ya existe un producto llamado «' + dup.nombre + '»' };
+    if (datos.stock !== undefined && datos.stock !== null && datos.stock !== '') datos.stock = redondearCantidad(datos.stock);
     const result = ProductosRepository.agregar(datos);
     return { success: true, producto: result };
   } catch (error) {
@@ -868,7 +886,13 @@ function agregarProducto(datos) {
 
 function actualizarProducto(id, datos) {
   try {
-    ProductosRepository.actualizar(id, datos);
+    datos = datos || {};
+    if (datos.nombre !== undefined) {
+      if (!String(datos.nombre).trim()) return { success: false, error: 'Falta el nombre del producto' };
+      const dup = _productoConMismoNombre(datos.nombre, id);
+      if (dup) return { success: false, error: 'Ya existe un producto llamado «' + dup.nombre + '»' };
+    }
+    if (!ProductosRepository.actualizar(id, datos)) return { success: false, error: 'No se encontró el producto (¿lo borraron?). Recargá la lista.' };
     return { success: true };
   } catch (error) {
     return { success: false, error: error.message };
@@ -900,7 +924,9 @@ function agregarProductosMasivo(productos) {
         ProductosRepository.agregar({
           nombre: producto.nombre,
           precio: producto.precio,
-          stock: producto.stock || 999999,
+          // Antes «producto.stock || 999999»: un stock 0 se guardaba como ILIMITADO
+          stock: (producto.stock === undefined || producto.stock === null || producto.stock === '')
+            ? 999999 : redondearCantidad(producto.stock),
           activo: producto.activo !== false
         });
         agregados++;
@@ -910,6 +936,193 @@ function agregarProductosMasivo(productos) {
     return { success: true, agregados: agregados };
   } catch (error) {
     return { success: false, error: error.message };
+  }
+}
+
+/**
+ * Redondea una cantidad de stock a 3 decimales. Con medios bultos (0,5) las
+ * restas sucesivas en coma flotante pueden dejar 2.4999999999; esto lo evita.
+ * @param {*} n
+ * @returns {number}
+ */
+function redondearCantidad(n) {
+  const v = Number(n);
+  if (!isFinite(v)) return 0;
+  return Math.round(v * 1000) / 1000;
+}
+
+/**
+ * Ajusta el stock de UN producto con candado y sobre una lectura fresca de la
+ * hoja (no sobre lo que la pantalla creía), para que dos ajustes seguidos o
+ * desde dos equipos no se pisen.
+ *
+ * @param {number|string} id
+ * @param {{sumar?: number, fijar?: number, ilimitado?: boolean}} ajuste
+ *   sumar: suma (o resta, si es negativo) · fijar: deja el stock en ese valor ·
+ *   ilimitado: marca el producto como de stock ilimitado
+ * @returns {{success: boolean, producto?: Object, error?: string}}
+ */
+function ajustarStockProducto(id, ajuste) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+    const C = CONFIG_FACTURACION.COLS_PRODUCTOS;
+    const hoja = ProductosRepository.getHoja();
+    const datos = hoja.getDataRange().getValues();
+    const idNum = Number(id);
+    ajuste = ajuste || {};
+
+    for (let i = 1; i < datos.length; i++) {
+      if (Number(datos[i][C.ID]) !== idNum) continue;
+      const anterior = Number(datos[i][C.STOCK]);
+      let nuevo;
+      if (ajuste.ilimitado) {
+        nuevo = 999999;
+      } else if (ajuste.fijar !== undefined && ajuste.fijar !== null && ajuste.fijar !== '') {
+        nuevo = redondearCantidad(ajuste.fijar);
+      } else {
+        const delta = Number(ajuste.sumar);
+        if (!isFinite(delta) || delta === 0) return { success: false, error: 'Cantidad no válida' };
+        if (anterior === 999999) return { success: false, error: 'El producto tiene stock ilimitado: fijá un número primero' };
+        nuevo = redondearCantidad((isFinite(anterior) ? anterior : 0) + delta);
+      }
+      if (!isFinite(nuevo) || nuevo < 0) {
+        return { success: false, error: 'El stock no puede quedar negativo (hay ' + (isFinite(anterior) ? anterior : 0) + ')' };
+      }
+      hoja.getRange(i + 1, C.STOCK + 1).setValue(nuevo);
+      return {
+        success: true,
+        producto: {
+          id: idNum,
+          nombre: datos[i][C.NOMBRE],
+          precio: Number(datos[i][C.PRECIO]) || 0,
+          stock: nuevo,
+          activo: datos[i][C.ACTIVO] !== false
+        },
+        anterior: anterior
+      };
+    }
+    return { success: false, error: 'Producto no encontrado' };
+  } catch (error) {
+    return { success: false, error: error.message };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+/**
+ * Carga masiva en UNA pasada (una lectura, escrituras en bloque, con candado).
+ *
+ * Cada fila: {nombre, precio?, stock?, cantidad?}. El nombre se compara sin
+ * mayúsculas ni tildes contra los productos existentes.
+ *
+ * modo 'alta'     → crea los nuevos y ACTUALIZA precio/stock de los que ya
+ *                   existen (solo los campos que vienen en la fila).
+ * modo 'reponer'  → suma «cantidad» al stock de productos existentes; un
+ *                   nombre que no existe es un error (no se inventa producto).
+ *
+ * @param {Array<Object>} filas
+ * @param {string} modo
+ * @returns {{success: boolean, creados: number, actualizados: number, repuestos: number, errores: Array<string>, productos?: Array}}
+ */
+function guardarProductosLote(filas, modo) {
+  const lock = LockService.getScriptLock();
+  try {
+    if (!Array.isArray(filas) || filas.length === 0) {
+      return { success: false, error: 'No hay filas para guardar' };
+    }
+    if (filas.length > 2000) return { success: false, error: 'Máximo 2000 filas por carga' };
+    if (modo === undefined || modo === null || modo === '') modo = 'alta';
+    if (modo !== 'alta' && modo !== 'reponer') return { success: false, error: 'Modo de carga desconocido: ' + modo };
+
+    lock.waitLock(30000);
+    const C = CONFIG_FACTURACION.COLS_PRODUCTOS;
+    const hoja = ProductosRepository.getHoja();
+    const datos = hoja.getDataRange().getValues();
+
+    const porNombre = {};
+    let maxId = 0;
+    for (let f = 1; f < datos.length; f++) {
+      const idF = Number(datos[f][C.ID]);
+      if (idF > maxId) maxId = idF;
+      const n = normalizarString(datos[f][C.NOMBRE]);
+      if (n && porNombre[n] === undefined) porNombre[n] = f;
+    }
+
+    const errores = [];
+    const cambios = {};      // fila → {precio?, stock?}
+    const nuevas = [];
+    const vistos = {};
+    let actualizados = 0, repuestos = 0;
+
+    filas.forEach(function(r, idx) {
+      const etiqueta = 'Fila ' + (idx + 1);
+      const nombre = String((r && r.nombre) || '').trim();
+      const clave = normalizarString(nombre);
+      if (!clave) { errores.push(etiqueta + ': sin nombre'); return; }
+      if (vistos[clave]) { errores.push(etiqueta + ': «' + nombre + '» repetido en la lista'); return; }
+      vistos[clave] = true;
+      const f = porNombre[clave];
+
+      if (modo === 'reponer') {
+        const cant = Number(r.cantidad);
+        if (!isFinite(cant) || cant <= 0) { errores.push(etiqueta + ': cantidad no válida'); return; }
+        if (f === undefined) { errores.push(etiqueta + ': «' + nombre + '» no existe'); return; }
+        const actual = Number(datos[f][C.STOCK]);
+        if (actual === 999999) { errores.push(etiqueta + ': «' + nombre + '» tiene stock ilimitado'); return; }
+        cambios[f] = { stock: redondearCantidad((isFinite(actual) ? actual : 0) + cant) };
+        repuestos++;
+        return;
+      }
+
+      const tienePrecio = r.precio !== undefined && r.precio !== null && r.precio !== '';
+      const precio = Number(r.precio);
+      if (tienePrecio && (!isFinite(precio) || precio <= 0)) { errores.push(etiqueta + ': precio no válido'); return; }
+      const tieneStock = r.stock !== undefined && r.stock !== null && r.stock !== '';
+      const stock = tieneStock ? redondearCantidad(r.stock) : 999999;
+      if (tieneStock && (!isFinite(Number(r.stock)) || stock < 0)) { errores.push(etiqueta + ': stock no válido'); return; }
+
+      if (f !== undefined) {
+        const c = {};
+        if (tienePrecio) c.precio = precio;
+        if (tieneStock) c.stock = stock;
+        if (Object.keys(c).length) { cambios[f] = c; actualizados++; }
+        return;
+      }
+      if (!tienePrecio) { errores.push(etiqueta + ': «' + nombre + '» es nuevo y no tiene precio'); return; }
+      maxId++;
+      nuevas.push([maxId, nombre.toUpperCase(), precio, stock, true]);
+    });
+
+    // Escrituras: las modificaciones van sobre la columna entera de una vez
+    const filasCambio = Object.keys(cambios);
+    if (filasCambio.length) {
+      const precios = hoja.getRange(2, C.PRECIO + 1, datos.length - 1, 1).getValues();
+      const stocks  = hoja.getRange(2, C.STOCK + 1, datos.length - 1, 1).getValues();
+      filasCambio.forEach(function(fs) {
+        const f = Number(fs), c = cambios[fs];
+        if (c.precio !== undefined) precios[f - 1][0] = c.precio;
+        if (c.stock !== undefined) stocks[f - 1][0] = c.stock;
+      });
+      hoja.getRange(2, C.PRECIO + 1, precios.length, 1).setValues(precios);
+      hoja.getRange(2, C.STOCK + 1, stocks.length, 1).setValues(stocks);
+    }
+    if (nuevas.length) {
+      hoja.getRange(hoja.getLastRow() + 1, 1, nuevas.length, 5).setValues(nuevas);
+    }
+
+    return {
+      success: true,
+      creados: nuevas.length,
+      actualizados: actualizados,
+      repuestos: repuestos,
+      errores: errores,
+      productos: serializarParaWeb(ProductosRepository.obtenerTodos())
+    };
+  } catch (error) {
+    return { success: false, error: error.message };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
   }
 }
 
