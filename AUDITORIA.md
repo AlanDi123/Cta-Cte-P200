@@ -529,6 +529,61 @@ configuración que llega tarde, dos equipos y una subida vieja demorada.
 y Macro no tienen una conexión oficial utilizable. Mercado Pago tiene API, pero no está claro que
 informe el CUIT de quien transfiere.
 
+## 7-septies. Caja Diaria: igual a la hoja de papel
+
+La caja se hacía en papel (hojas del miércoles 29/7/26) y la pantalla no se le parecía. Mezclaba
+automáticos con movimientos genéricos DEBE/HABER, sumaba **todas** las transferencias del sistema
+y cerraba con un «conteo físico». Ahora la pantalla es la hoja.
+
+### Cómo funciona
+
+- **Dos columnas como en papel:**
+  - ENTRADAS: caja inicial, cuenta corriente (pagos) y ventas.
+  - SALIDAS: cuenta corriente (fiados), transferencias, vacíos pagados, vales del día y de días
+    anteriores, gastos, pagos internos, sueldos, piso y caja para mañana.
+  - En el celular quedan una debajo de la otra.
+- **Solo la cuenta corriente es automática.** Sale de los movimientos del día y se despliega cliente
+  por cliente, con la marca «(vacíos)» si la observación lo dice. Lo demás se carga a mano.
+- **Resultado:** *Debería haber* = entradas − salidas. *Diferencia* = retiros − debería haber,
+  mostrada como **Faltan** (rojo), **Sobran** o **Cierra justo**. Con diferencia, el cierre pide
+  el motivo.
+- **Montos como se escriben en la hoja:**
+  - Menos de mil se toma en miles: `566` → $566.000.
+  - Un punto o una coma son miles abreviados: `256.4` o `256,4` → $256.400; `4.500` → $4.500.
+  - Con dos separadores o más, se lee tal cual: `1.303.000`, `13000`.
+  - Debajo de cada campo se ve el resultado («= $566.000»), y un monto que no se entiende se avisa
+    y no se guarda.
+- **Transferencias → Facturación:**
+  - Al cargarla en la caja se crea también en Facturación, salvo que ya exista una igual (misma
+    fecha, mismo cliente sin importar tildes, mismo monto ±0,5): en ese caso solo se enlaza.
+  - Editar o quitar la línea actualiza o quita **solo la que creó la caja**, y se bloquea si ya está
+    facturada.
+- **Guardado:**
+  - Cada cambio se guarda solo en el servidor (hoja nueva `CAJA_DIARIA_LINEAS`), con el indicador
+    «✓ Guardado».
+  - Sin conexión, el cambio queda pendiente en el equipo con un botón «Reintentar», y no se deja
+    cerrar la caja con pendientes.
+- **Cajas viejas:** las cerradas con el formato anterior se siguen viendo como antes; la columna
+  nueva `FORMATO` las distingue. La caja abierta sin movimientos manuales pasa sola al formato
+  hoja.
+- **Historial e impresión:** el historial muestra *debería haber*, retiros y faltan/sobran, y el
+  detalle muestra la hoja completa. La impresión sale como la hoja: SALIDAS | ENTRADAS, con el
+  día de la semana y el detalle de cada lista.
+
+### Verificación
+
+| Prueba | Resultado |
+|---|---|
+| Servidor con la caja real del 29/7/26 | **33/33**: entradas 3.031.500, salidas 2.262.500, debería haber 769.000, faltan 19.000 |
+| Pruebas de mutación sobre `contabilidad.gs` | 14/14 detectadas |
+| Lector de montos | 27/27 |
+| Pantalla de punta a punta (PC / celular) | **26/26 · 27/27**: la hoja tipeada como en papel, recargar, editar y quitar, monto inválido, sin conexión y reintento, cierre con motivo, historial, detalle e impresión |
+| Módulos de la PC distintos de Caja Diaria | estilos calculados idénticos (17 de 18) |
+| Teléfonos y tableta | sin desbordes |
+
+La prueba de punta a punta encontró un defecto que ya está corregido: después de «＋ Agregar» la
+pantalla se redibujaba y borraba el «✓ Guardado», así que no se veía la confirmación.
+
 ---
 
 ## 8. Cómo se verificó
@@ -560,3 +615,9 @@ Apps Script no se ejecuta en el contenedor de desarrollo, así que la comprobaci
 12. **Arqueo:** cargar billetes, un remito y gastos; salir y volver al módulo, recargar la página y
     abrirlo desde otro equipo. Todo tiene que seguir ahí.
 13. **Arqueo:** guardar con un neto distinto y ver en el historial el neto declarado y la diferencia.
+14. **Caja Diaria:** cargar un día completo desde la hoja (por ejemplo, `566` y `256.4`) y comparar el
+    *debería haber* con el papel.
+15. **Caja Diaria:** cargar una transferencia y verla en Facturación una sola vez; editarla y
+    quitarla desde la caja.
+16. **Caja Diaria:** cerrar con diferencia, comprobar el motivo y que la «caja para mañana» sea la
+    caja inicial del día siguiente.

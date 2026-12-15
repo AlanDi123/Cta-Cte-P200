@@ -2461,6 +2461,41 @@
     }
 
     /* Diferencia alert */
+    /* ── Caja Diaria con el formato de la hoja ── */
+    .cdh-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+    @media (max-width: 900px) { .cdh-grid { grid-template-columns: 1fr; } }
+    .cdh-col h3 { margin: 0 0 .75rem; font-size: 1.05rem; letter-spacing: .06em; }
+    .cdh-entradas h3 { color: var(--sv-exito); }
+    .cdh-salidas h3 { color: var(--sv-peligro); }
+    .cdh-fila { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .45rem 0; border-bottom: 1px solid var(--sv-borde); }
+    .cdh-fila .cdh-etq { font-weight: 600; }
+    .cdh-fila .cdh-val { font-weight: 700; white-space: nowrap; }
+    .cdh-monto { width: 9.5rem; max-width: 42vw; text-align: right; }
+    .cdh-vista { display: block; font-size: .72rem; color: var(--sv-texto-muted); text-align: right; min-height: .9rem; }
+    .cdh-vista.mal { color: var(--sv-peligro); }
+    .cdh-auto { font-size: .72rem; font-weight: 600; color: var(--sv-texto-muted); border: 1px solid var(--sv-borde); border-radius: 999px; padding: 0 .4rem; margin-left: .35rem; }
+    .cdh-lista { padding: .5rem 0; border-bottom: 1px solid var(--sv-borde); }
+    .cdh-lista-cab { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; margin-bottom: .3rem; }
+    .cdh-subtotal { font-weight: 700; border: 1.5px solid var(--sv-texto-muted); border-radius: 999px; padding: 0 .5rem; }
+    .cdh-item { display: flex; align-items: center; gap: .4rem; padding: .2rem 0; font-size: .92rem; }
+    .cdh-item .cdh-nom { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .cdh-item .btn { padding: .15rem .4rem; min-height: 0; }
+    .cdh-alta { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .3rem; align-items: flex-start; }
+    .cdh-alta .form-input { padding: .4rem .55rem; }
+    .cdh-alta .cdh-alta-nom { flex: 1 1 8rem; min-width: 0; }
+    .cdh-alta .cdh-alta-monto { flex: 0 1 7.5rem; }
+    .cdh-total { display: flex; justify-content: space-between; padding-top: .6rem; font-size: 1.05rem; font-weight: 800; }
+    .cdh-resultado { text-align: center; }
+    .cdh-resultado .cdh-cuenta { font-size: .95rem; color: var(--sv-texto-secundario); }
+    .cdh-resultado .cdh-esperado { font-size: 2rem; font-weight: 800; color: var(--sv-primario); }
+    .cdh-dif { font-size: 1.6rem; font-weight: 800; text-align: center; padding: .5rem; border-radius: var(--sv-radius); margin-top: .6rem; }
+    .cdh-dif.falta { color: var(--sv-peligro); background: rgba(198, 40, 40, .08); }
+    .cdh-dif.sobra { color: var(--sv-info, #1565C0); background: rgba(21, 101, 192, .08); }
+    .cdh-dif.justo { color: var(--sv-exito); background: rgba(46, 125, 50, .08); }
+    .cdh-guardado { font-size: .8rem; color: var(--sv-texto-muted); }
+    .cdh-bancos { display: flex; gap: .25rem; flex-wrap: wrap; }
+    .cdh-bancos .banco-option { flex: 0 1 auto; min-width: 0; padding: .3rem .5rem; font-size: .75rem; white-space: nowrap; }
+
     .contab-dif-ok {
       padding: 0.5rem 0.75rem;
       background: #E8F5E9;
@@ -5114,6 +5149,11 @@
               </div>
             </div>
 
+            <!-- Caja con el formato de la hoja manual (la arma renderCajaHoja) -->
+            <div id="contabHoja" style="display:none;"></div>
+
+            <!-- Formato anterior (cajas cerradas antes del formato hoja) -->
+            <div id="contabAnterior">
             <!-- Movimientos Automáticos (solo lectura) -->
             <div class="card">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
@@ -5185,6 +5225,7 @@
               </div>
             </div>
 
+            </div><!-- /contabAnterior -->
           </div><!-- /contabCajaContent -->
         </div><!-- /contabPanelCaja -->
 
@@ -5216,8 +5257,8 @@
                   <tr>
                     <th>Fecha</th>
                     <th>Estado</th>
-                    <th style="text-align:right;">C. Inicial</th>
-                    <th style="text-align:right;">C. Final</th>
+                    <th style="text-align:right;">Debería haber</th>
+                    <th style="text-align:right;">Retiros</th>
                     <th style="text-align:right;">Diferencia</th>
                     <th class="no-print">Acciones</th>
                   </tr>
@@ -5458,7 +5499,7 @@
         </div>
         <div class="form-group">
           <label class="form-label">Caja Inicial *</label>
-          <input type="number" class="form-input" id="abrirCajaInicial" step="0.01" min="0" value="0" required>
+          <span style="display:block;"><input type="text" inputmode="decimal" class="form-input" id="abrirCajaInicial" placeholder="Ej.: 65 = $65.000" oninput="cdhVistaMonto(this)" autocomplete="off"><span class="cdh-vista" style="text-align:left;"></span></span>
           <div id="abrirCajaInicialHint" style="display:none; font-size:0.78rem; margin-top:0.3rem; color:var(--sv-info); padding:0.3rem 0.5rem; background:var(--sv-superficie-elevada); border-radius:4px; border-left:3px solid var(--sv-info);">
             🔒 Valor fijado por el cierre del día anterior.
           </div>
@@ -21316,6 +21357,21 @@ const NombresEs = (function() {
         }
       }
 
+      // Formato de la hoja (cajas nuevas) o formato anterior (cajas viejas)
+      const esHoja = caja.formato === 'HOJA';
+      const vHoja = document.getElementById('contabHoja');
+      const vAnt = document.getElementById('contabAnterior');
+      const btnECI2 = document.getElementById('btnEditarCajaInicial');
+      if (vHoja) vHoja.style.display = esHoja ? '' : 'none';
+      if (vAnt) vAnt.style.display = esHoja ? 'none' : '';
+      if (esHoja) {
+        // La caja inicial se edita en la propia hoja
+        if (btnECI2) btnECI2.style.display = 'none';
+        if (!CajaHoja._nombresCargados) { CajaHoja._nombresCargados = true; _cdhCargarNombres(); }
+        renderCajaHoja(caja);
+        return;
+      }
+
       // Movimientos automáticos
       renderMovimientosAuto(caja.automaticos);
 
@@ -21464,16 +21520,21 @@ const NombresEs = (function() {
       }
 
       tbody.innerHTML = cajas.map(c => {
-        const dif      = (c.cajaFinal || 0) - 0; // diferencia real calculada en backend
         const estadoCl = CajaDiariaLogica.estadoClase(c.estado);
+        const r = c.resumen || {};
+        // Hoja: debería haber / retiros. Formato anterior: caja calculada / caja final
+        const esperado = c.formato === 'HOJA' ? r.esperado : r.cajaCalculada;
+        const real = c.formato === 'HOJA' ? r.retiros : (c.estado === 'CERRADA' ? r.cajaFinal : null);
+        const dif = Number(r.diferencia) || 0;
+        const difTxt = real === null || real === undefined ? '&mdash;'
+          : Math.abs(dif) < 1 ? '<span style="color:var(--sv-exito);">✓ justo</span>'
+          : '<span style="color:' + (dif < 0 ? 'var(--sv-peligro)' : 'var(--sv-info, #1565C0)') + ';font-weight:600;">' + (dif < 0 ? 'Faltan ' : 'Sobran ') + formatearMonto(Math.abs(dif)) + '</span>';
         return '<tr>' +
           '<td data-label="Fecha">' + formatearFecha(c.fecha) + '</td>' +
           '<td data-label="Estado"><span class="caja-estado-badge ' + estadoCl + '">' + CajaDiariaLogica.estadoTexto(c.estado) + '</span></td>' +
-          '<td data-label="C. Inicial" style="text-align:right;">' + formatearMonto(c.cajaInicial) + '</td>' +
-          '<td data-label="C. Final" style="text-align:right;">' + (c.estado === 'CERRADA' ? formatearMonto(c.cajaFinal) : '&mdash;') + '</td>' +
-          '<td data-label="Diferencia" style="text-align:right; color:' + (c.razonDiferencia ? 'var(--sv-advertencia)' : 'inherit') + ';">' +
-            (c.razonDiferencia ? '&#9888;' : '') + ' ' + (c.estado === 'CERRADA' ? '&mdash;' : '') +
-          '</td>' +
+          '<td data-label="Debería haber" style="text-align:right;">' + (esperado === undefined ? '&mdash;' : formatearMonto(esperado)) + '</td>' +
+          '<td data-label="Retiros" style="text-align:right;">' + (real === null || real === undefined ? '&mdash;' : formatearMonto(real)) + '</td>' +
+          '<td data-label="Diferencia" style="text-align:right;">' + difTxt + '</td>' +
           '<td data-label="Acciones" class="no-print">' +
             '<div class="btn-group">' +
               '<button class="btn btn-outline btn-sm" onclick="contabVerDetalle(' + c.id + ')">&#128065; Ver</button>' +
@@ -21492,6 +21553,15 @@ const NombresEs = (function() {
       const body = document.getElementById('modalDetalleCajaBody');
       if (!body) return;
       EstadoCajaDiaria.cajaDetalleModal = caja;
+      if (caja.formato === 'HOJA') {
+        body.innerHTML = '<div style="font-size:1.1rem;font-weight:700;margin-bottom:.5rem;">' + formatearFecha(caja.fecha) +
+          ' <span class="caja-estado-badge ' + CajaDiariaLogica.estadoClase(caja.estado) + '">' + CajaDiariaLogica.estadoTexto(caja.estado) + '</span></div>' +
+          '<div id="cdhDetalleHoja"></div>';
+        renderCajaHoja(caja, document.getElementById('cdhDetalleHoja'));
+        const btnImp = body.parentElement.querySelector('button[onclick*="imprimirCajaDiaria"]');
+        if (btnImp) btnImp.setAttribute('onclick', 'imprimirCajaDiaria(' + caja.id + ', 1)');
+        return;
+      }
 
       const r = caja.resumen;
       const a = caja.automaticos;
@@ -21592,6 +21662,421 @@ const NombresEs = (function() {
       if (btnImpMod) btnImpMod.setAttribute('onclick', 'imprimirCajaDiaria(' + caja.id + ', 1)');
     }
 
+    // ── CAJA CON EL FORMATO DE LA HOJA MANUAL ─────────────────────────────────
+    //
+    // ENTRADAS: caja inicial + cuenta corriente pagos (automático) + ventas
+    // SALIDAS : cuenta corriente fiados (automático) + transferencias + vacíos
+    //           pagados + vales + gastos + pagos internos + sueldos + piso + caja
+    //           para mañana
+    // Debería haber = entradas − salidas · Diferencia = retiros − debería haber
+    //
+    // Cada cambio se guarda solo en el servidor. Si falla (sin conexión), queda
+    // pendiente en el equipo y se reintenta: no se pierde lo cargado.
+
+    /**
+     * Lee un monto como se escribe en la hoja:
+     *   566 → 566.000 (menos de mil = miles) · 256.4 / 256,4 → 256.400
+     *   4.500 → 4.500 · 1.303.000 → 1.303.000 · 13000 → 13.000
+     * @returns {number|null|NaN} null si está vacío, NaN si no se entiende
+     */
+    function parsearMontoCaja(texto) {
+      var s = String(texto === undefined || texto === null ? '' : texto).trim().replace(/\$/g, '').replace(/\s+/g, '');
+      if (!s) return null;
+      if (!/^\d[\d.,]*$/.test(s) || /[.,]$/.test(s)) return NaN;
+      var seps = (s.match(/[.,]/g) || []).length;
+      if (seps >= 2) {
+        // 1.303.000 o 1,303,000: separadores de miles
+        if (!/^\d{1,3}([.,]\d{3})+$/.test(s)) return NaN;
+        return Number(s.replace(/[.,]/g, ''));
+      }
+      if (seps === 1) {
+        var partes = s.split(/[.,]/);
+        if (partes[1].length > 3) return NaN;
+        // Un punto o coma = miles abreviados: 256.4 → 256.400 · 4.500 → 4.500
+        return Math.round((Number(partes[0]) + Number('0.' + partes[1])) * 1000);
+      }
+      var n = Number(s);
+      return n < 1000 ? n * 1000 : n;
+    }
+
+    /** Muestra debajo del campo cómo quedó el monto ("= $566.000"). */
+    function cdhVistaMonto(input) {
+      var vista = input.parentElement && input.parentElement.querySelector('.cdh-vista');
+      if (!vista) return;
+      var v = parsearMontoCaja(input.value);
+      vista.classList.toggle('mal', v !== null && isNaN(v));
+      vista.textContent = v === null ? '' : (isNaN(v) ? 'monto no válido' : '= ' + formatearMonto(v));
+    }
+
+    var CajaHoja = {
+      editando: {},          // concepto → id de la línea en edición
+      banco: 'Santander',    // banco elegido para la próxima transferencia
+      nombres: {},           // concepto → nombres usados antes
+      CLAVE_PEND: 'sv_caja_pendientes'
+    };
+
+    var CDH_LISTAS = {
+      TRANSFERENCIA: { titulo: 'Transferencias', ph: 'Cliente' },
+      GASTO:         { titulo: 'Gastos', ph: 'Descripción' },
+      PAGO_INTERNO:  { titulo: 'Pagos internos', ph: 'Nombre' },
+      SUELDO:        { titulo: 'Sueldos', ph: 'Nombre' },
+      RETIRO:        { titulo: 'Retiros', ph: 'Quién retira' }
+    };
+    var CDH_UNICOS = {
+      VENTAS: 'Ventas', VACIOS_PAGADOS: 'Vacíos pagados', VALES_DIA: 'Vales del día',
+      VALES_ANTERIORES: 'Vales días anteriores', PISO: 'Piso'
+    };
+
+    function _cdhIndicador(texto, color) {
+      CajaHoja.indicador = { texto: texto, color: color };   // sobrevive a los re-render
+      var el = document.getElementById('cdhGuardado');
+      if (!el) return;
+      el.textContent = texto;
+      el.style.color = color || 'var(--sv-texto-muted)';
+    }
+
+    /** Campo de monto con su vista previa. */
+    function _cdhInputMonto(id, valor, alCambiar, soloLectura) {
+      if (soloLectura) return '<span class="cdh-val">' + formatearMonto(valor || 0) + '</span>';
+      return '<span style="display:inline-block;text-align:right;">' +
+        '<input type="text" inputmode="decimal" class="form-input cdh-monto" id="' + id + '" value="' + (valor ? escapeHtml(String(valor)) : '') + '" ' +
+          'placeholder="0" oninput="cdhVistaMonto(this)" onchange="' + alCambiar + '" autocomplete="off">' +
+        '<span class="cdh-vista">' + (valor ? '= ' + formatearMonto(valor) : '') + '</span></span>';
+    }
+
+    function _cdhLineas(caja, concepto) {
+      return (caja.lineas || []).filter(function(l) { return l.concepto === concepto; });
+    }
+
+    function _cdhDetalleAuto(titulo, lista, total, color) {
+      var items = (lista || []).map(function(m) {
+        var vacios = /vac[ií]o/i.test(m.obs || '');
+        return '<div class="cdh-item"><span class="cdh-nom">' + escapeHtml(m.cliente || '') + (vacios ? ' <small>(vacíos)</small>' : '') + '</span>' +
+          '<span>' + formatearMonto(m.monto) + '</span></div>';
+      }).join('');
+      return '<div class="cdh-fila" style="display:block;">' +
+        '<details><summary style="display:flex;justify-content:space-between;cursor:pointer;list-style:none;">' +
+          '<span class="cdh-etq">C. Corriente <span class="cdh-auto">automático</span></span>' +
+          '<span class="cdh-val" style="color:' + color + ';">' + formatearMonto(total) + '</span></summary>' +
+          '<div style="padding:.3rem 0 0 .5rem;">' + (items || '<div style="color:var(--sv-texto-muted);font-size:.85rem;">Sin ' + titulo + ' en el día</div>') + '</div>' +
+        '</details></div>';
+    }
+
+    function _cdhUnico(caja, concepto, soloLectura) {
+      var l = _cdhLineas(caja, concepto)[0];
+      return '<div class="cdh-fila"><span class="cdh-etq">' + CDH_UNICOS[concepto] + '</span>' +
+        _cdhInputMonto('cdh-' + concepto, l ? l.monto : 0, "cdhGuardarUnico('" + concepto + "', this)", soloLectura) + '</div>';
+    }
+
+    function _cdhLista(caja, concepto, soloLectura) {
+      var def = CDH_LISTAS[concepto];
+      var lineas = _cdhLineas(caja, concepto);
+      var subtotal = lineas.reduce(function(s, l) { return s + (Number(l.monto) || 0); }, 0);
+      var items = lineas.map(function(l) {
+        return '<div class="cdh-item' + (CajaHoja.editando[concepto] === l.id ? ' cdh-editando' : '') + '">' +
+          '<span class="cdh-nom">' + escapeHtml(l.nombre || '—') + (l.banco ? ' <small style="color:var(--sv-texto-muted);">' + escapeHtml(l.banco) + '</small>' : '') + '</span>' +
+          '<span style="font-weight:600;">' + formatearMonto(l.monto) + '</span>' +
+          (soloLectura ? '' :
+            '<button type="button" class="btn btn-outline btn-sm" aria-label="Editar" onclick="cdhEditar(\'' + concepto + '\', ' + l.id + ')">✏️</button>' +
+            '<button type="button" class="btn btn-outline btn-sm" aria-label="Quitar" style="color:var(--sv-peligro);" onclick="cdhQuitar(' + l.id + ')">✕</button>') +
+        '</div>';
+      }).join('');
+      var alta = '';
+      if (!soloLectura) {
+        var ed = CajaHoja.editando[concepto] ? lineas.filter(function(l) { return l.id === CajaHoja.editando[concepto]; })[0] : null;
+        var lista = concepto === 'TRANSFERENCIA' ? 'vrClientes' : 'cdhNombres-' + concepto;
+        alta = '<div class="cdh-alta">' +
+          '<input type="text" class="form-input cdh-alta-nom" id="cdh-nom-' + concepto + '" list="' + lista + '" placeholder="' + def.ph + '" ' +
+            'value="' + (ed ? escapeHtml(ed.nombre) : '') + '" autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();document.getElementById(\'cdh-monto-' + concepto + '\').focus();}">' +
+          '<span class="cdh-alta-monto"><input type="text" inputmode="decimal" class="form-input" style="width:100%;text-align:right;" id="cdh-monto-' + concepto + '" placeholder="Monto" ' +
+            'value="' + (ed ? escapeHtml(String(ed.monto)) : '') + '" oninput="cdhVistaMonto(this)" autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();cdhAgregar(\'' + concepto + '\');}">' +
+            '<span class="cdh-vista"></span></span>' +
+          (concepto === 'TRANSFERENCIA'
+            ? '<div class="cdh-bancos" style="flex-basis:100%;">' + ['Santander', 'Mercado Pago', 'Macro'].map(function(b) {
+                var sel = (ed ? ed.banco : CajaHoja.banco) === b;
+                return '<button type="button" class="banco-option' + (sel ? ' selected' : '') + '" onclick="cdhElegirBanco(\'' + b + '\')">' + b + '</button>';
+              }).join('') + '</div>'
+            : '') +
+          '<button type="button" class="btn btn-primary btn-sm" onclick="cdhAgregar(\'' + concepto + '\')">' + (ed ? '💾 Guardar' : '＋ Agregar') + '</button>' +
+          (ed ? '<button type="button" class="btn btn-outline btn-sm" onclick="cdhCancelarEdicion(\'' + concepto + '\')">Cancelar</button>' : '') +
+        '</div>';
+      }
+      return '<div class="cdh-lista">' +
+        '<div class="cdh-lista-cab"><span>' + def.titulo + '</span>' + (subtotal ? '<span class="cdh-subtotal">' + formatearMonto(subtotal) + '</span>' : '') + '</div>' +
+        items + alta + '</div>';
+    }
+
+    function _cdhDatalists() {
+      return Object.keys(CDH_LISTAS).filter(function(k) { return k !== 'TRANSFERENCIA'; }).map(function(k) {
+        return '<datalist id="cdhNombres-' + k + '">' + (CajaHoja.nombres[k] || []).map(function(n) {
+          return '<option value="' + escapeHtml(n) + '">';
+        }).join('') + '</datalist>';
+      }).join('');
+    }
+
+    /**
+     * Dibuja la caja con el formato de la hoja.
+     * @param {Object} caja - caja hidratada (formato HOJA)
+     * @param {HTMLElement} [destino] - por defecto, la caja actual; el detalle del historial pasa otro
+     */
+    function renderCajaHoja(caja, destino) {
+      var cont = destino || document.getElementById('contabHoja');
+      if (!cont) return;
+      var soloLectura = !!destino || caja.estado !== 'ABIERTA';
+      var r = caja.resumen || {};
+      var a = caja.automaticos || {};
+
+      // Se conserva el foco (al guardar se redibuja todo)
+      var activo = document.activeElement && document.activeElement.id && cont.contains(document.activeElement) ? document.activeElement.id : null;
+
+      var entradas =
+        '<div class="card cdh-col cdh-entradas"><h3>ENTRADAS</h3>' +
+          '<div class="cdh-fila"><span class="cdh-etq">Caja inicial</span>' +
+            _cdhInputMonto('cdh-CAJA_INICIAL', r.cajaInicial, 'cdhGuardarCajaInicial(this)', soloLectura) + '</div>' +
+          _cdhDetalleAuto('pagos', a.detallePagos, r.totalPagos, 'var(--sv-exito)') +
+          _cdhUnico(caja, 'VENTAS', soloLectura) +
+          '<div class="cdh-total"><span>Total entradas</span><span style="color:var(--sv-exito);">' + formatearMonto(r.entradas) + '</span></div>' +
+        '</div>';
+      var salidas =
+        '<div class="card cdh-col cdh-salidas"><h3>SALIDAS</h3>' +
+          _cdhDetalleAuto('fiados', a.detalleFiados, r.totalFiados, 'var(--sv-peligro)') +
+          _cdhLista(caja, 'TRANSFERENCIA', soloLectura) +
+          _cdhUnico(caja, 'VACIOS_PAGADOS', soloLectura) +
+          _cdhUnico(caja, 'VALES_DIA', soloLectura) +
+          _cdhUnico(caja, 'VALES_ANTERIORES', soloLectura) +
+          _cdhLista(caja, 'GASTO', soloLectura) +
+          _cdhLista(caja, 'PAGO_INTERNO', soloLectura) +
+          _cdhLista(caja, 'SUELDO', soloLectura) +
+          _cdhUnico(caja, 'PISO', soloLectura) +
+          '<div class="cdh-fila"><span class="cdh-etq">Caja para mañana</span>' +
+            _cdhInputMonto('cdh-CAJA_SIGUIENTE', r.cajaSiguiente, 'cdhGuardarCajaSiguiente(this)', soloLectura) + '</div>' +
+          '<div class="cdh-total"><span>Total salidas</span><span style="color:var(--sv-peligro);">' + formatearMonto(r.salidas) + '</span></div>' +
+        '</div>';
+
+      var dif = Number(r.diferencia) || 0;
+      var hayRetiros = (Number(r.retiros) || 0) > 0;
+      var difHtml = !hayRetiros
+        ? '<div class="cdh-dif" style="font-size:1rem;color:var(--sv-texto-muted);">Cargá los retiros para ver si falta o sobra</div>'
+        : Math.abs(dif) < 1
+          ? '<div class="cdh-dif justo">✓ Cierra justo</div>'
+          : '<div class="cdh-dif ' + (dif < 0 ? 'falta' : 'sobra') + '">' + (dif < 0 ? 'Faltan ' : 'Sobran ') + formatearMonto(Math.abs(dif)) + '</div>';
+
+      var cierre = '';
+      if (!soloLectura) {
+        cierre = '<div style="margin-top:1rem;border-top:2px solid var(--sv-borde);padding-top:.9rem;">' +
+          '<div class="form-group" id="cdhMotivoGrupo" style="display:' + (hayRetiros && Math.abs(dif) >= 1 ? 'block' : 'none') + ';">' +
+            '<label class="form-label" for="cdhMotivo">Motivo de la diferencia *</label>' +
+            '<textarea class="form-textarea" id="cdhMotivo" rows="2" placeholder="¿Por qué falta o sobra?"></textarea>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary" style="width:100%;" onclick="cdhCerrar()">🔒 Cerrar caja</button></div>';
+      } else if (caja.razonDiferencia) {
+        cierre = '<div style="margin-top:.5rem;font-size:.85rem;color:var(--sv-texto-secundario);font-style:italic;">Motivo: «' + escapeHtml(caja.razonDiferencia) + '»</div>';
+      }
+
+      var pend = _cdhPendientes().filter(function(p) { return p.cajaId === caja.id; }).length;
+      cont.innerHTML =
+        (soloLectura ? '' : '<div style="display:flex;justify-content:flex-end;margin-bottom:.4rem;"><span id="cdhGuardado" class="cdh-guardado" aria-live="polite"' +
+          (CajaHoja.indicador && CajaHoja.indicador.color ? ' style="color:' + CajaHoja.indicador.color + ';"' : '') + '>' +
+          escapeHtml((CajaHoja.indicador && CajaHoja.indicador.texto) || '') + '</span>' +
+          (pend ? ' <button type="button" class="btn btn-outline btn-sm" style="margin-left:.5rem;color:var(--sv-advertencia);" onclick="cdhReintentar()">⚠ ' + pend + ' sin guardar · Reintentar</button>' : '') + '</div>') +
+        '<div class="cdh-grid">' + entradas + salidas + '</div>' +
+        '<div class="card cdh-resultado">' +
+          '<div class="cdh-cuenta">' + formatearMonto(r.entradas) + ' − ' + formatearMonto(r.salidas) + '</div>' +
+          '<div style="font-size:.85rem;text-transform:uppercase;letter-spacing:.05em;color:var(--sv-texto-muted);margin-top:.2rem;">Debería haber</div>' +
+          '<div class="cdh-esperado">' + formatearMonto(r.esperado) + '</div>' +
+        '</div>' +
+        '<div class="card">' +
+          _cdhLista(caja, 'RETIRO', soloLectura) +
+          '<div class="cdh-total"><span>Total retiros</span><span>' + formatearMonto(r.retiros) + '</span></div>' +
+          difHtml + cierre +
+        '</div>' +
+        (soloLectura ? '' : _cdhDatalists());
+
+      if (activo) {
+        var el = document.getElementById(activo);
+        if (el) { try { el.focus(); var v = el.value; el.value = ''; el.value = v; } catch (e) {} }
+      }
+      if (!soloLectura) _asegurarListaClientesVR();
+    }
+
+    // ── Guardado (con pendientes si falla la conexión) ──
+
+    function _cdhPendientes() {
+      try { return JSON.parse(localStorage.getItem(CajaHoja.CLAVE_PEND) || '[]'); } catch (e) { return []; }
+    }
+    function _cdhGuardarPendientes(lista) {
+      try { localStorage.setItem(CajaHoja.CLAVE_PEND, JSON.stringify(lista)); } catch (e) {}
+    }
+
+    /** Envía una operación al servidor; si no hay conexión, queda pendiente y se reintenta. */
+    function _cdhEnviar(op, alOk) {
+      _cdhIndicador('Guardando…');
+      var fallo = function(msg, deConexion) {
+        if (deConexion) {
+          var p = _cdhPendientes(); p.push(op); _cdhGuardarPendientes(p);
+          _cdhIndicador('⚠ Sin conexión: quedó pendiente', 'var(--sv-advertencia)');
+          if (EstadoCajaDiaria.cajaActual) renderCajaHoja(EstadoCajaDiaria.cajaActual);
+        } else {
+          _cdhIndicador('No se guardó', 'var(--sv-peligro)');
+          mostrarToast(msg, 'error');
+        }
+      };
+      var corredor = google.script.run
+        .withSuccessHandler(function(r) {
+          if (!r || !r.success) { fallo((r && r.error) || 'No se pudo guardar', false); return; }
+          if (r.caja) { EstadoCajaDiaria.cajaActual = r.caja; renderCajaHoja(r.caja); }
+          _cdhIndicador('✓ Guardado', 'var(--sv-exito)');
+          if (alOk) alOk(r);
+        })
+        .withFailureHandler(function(e) { fallo((e && e.message) || String(e), true); });
+      corredor[op.fn].apply(corredor, op.args);
+    }
+
+    function cdhReintentar() {
+      var lista = _cdhPendientes();
+      if (!lista.length) return;
+      _cdhGuardarPendientes([]);
+      var siguiente = function() {
+        var op = lista.shift();
+        if (!op) { _cdhIndicador('✓ Pendientes guardados', 'var(--sv-exito)'); return; }
+        _cdhEnviar(op, siguiente);
+      };
+      siguiente();
+    }
+
+    function cdhGuardarUnico(concepto, input) {
+      var caja = EstadoCajaDiaria.cajaActual;
+      if (!caja) return;
+      var v = parsearMontoCaja(input.value);
+      if (v !== null && isNaN(v)) { mostrarToast('Ese monto no se entiende. Ej.: 566 · 256.4 · 1.303.000', 'error'); return; }
+      _cdhEnviar({ fn: 'cajaLineaGuardar', cajaId: caja.id, args: [caja.id, { concepto: concepto, monto: v || 0 }] });
+    }
+
+    function cdhGuardarCajaInicial(input) {
+      var caja = EstadoCajaDiaria.cajaActual;
+      if (!caja) return;
+      var v = parsearMontoCaja(input.value);
+      if (v !== null && isNaN(v)) { mostrarToast('Ese monto no se entiende', 'error'); return; }
+      _cdhEnviar({ fn: 'actualizarCajaInicial', cajaId: caja.id, args: [caja.id, v || 0] });
+    }
+
+    function cdhGuardarCajaSiguiente(input) {
+      var caja = EstadoCajaDiaria.cajaActual;
+      if (!caja) return;
+      var v = parsearMontoCaja(input.value);
+      if (v !== null && isNaN(v)) { mostrarToast('Ese monto no se entiende', 'error'); return; }
+      _cdhEnviar({ fn: 'actualizarCajaSiguiente', cajaId: caja.id, args: [caja.id, v || 0] });
+    }
+
+    function cdhElegirBanco(b) {
+      CajaHoja.banco = b;
+      var ed = CajaHoja.editando.TRANSFERENCIA;
+      if (ed && EstadoCajaDiaria.cajaActual) {
+        var l = _cdhLineas(EstadoCajaDiaria.cajaActual, 'TRANSFERENCIA').filter(function(x) { return x.id === ed; })[0];
+        if (l) l.banco = b;
+      }
+      document.querySelectorAll('#contabHoja .cdh-bancos .banco-option').forEach(function(btn) {
+        btn.classList.toggle('selected', btn.textContent === b);
+      });
+    }
+
+    function cdhAgregar(concepto) {
+      var caja = EstadoCajaDiaria.cajaActual;
+      if (!caja) return;
+      var nom = document.getElementById('cdh-nom-' + concepto);
+      var mon = document.getElementById('cdh-monto-' + concepto);
+      var nombre = nom ? nom.value.trim() : '';
+      var monto = parsearMontoCaja(mon ? mon.value : '');
+      if (monto === null || isNaN(monto) || monto <= 0) {
+        mostrarToast('Poné un monto válido. Ej.: 45 · 19.5 · 108000', 'error');
+        if (mon) mon.focus();
+        return;
+      }
+      if (concepto === 'TRANSFERENCIA' && !nombre) { mostrarToast('Indicá el cliente de la transferencia', 'error'); if (nom) nom.focus(); return; }
+      var linea = { concepto: concepto, nombre: nombre, monto: monto };
+      if (concepto === 'TRANSFERENCIA') linea.banco = CajaHoja.banco;
+      var editando = CajaHoja.editando[concepto];
+      if (editando) linea.id = editando;
+      _cdhEnviar({ fn: 'cajaLineaGuardar', cajaId: caja.id, args: [caja.id, linea] }, function() {
+        delete CajaHoja.editando[concepto];
+        renderCajaHoja(EstadoCajaDiaria.cajaActual);
+        var n2 = document.getElementById('cdh-nom-' + concepto);
+        if (n2) n2.focus();
+        if (concepto !== 'TRANSFERENCIA' && nombre) {
+          var lista = CajaHoja.nombres[concepto] = CajaHoja.nombres[concepto] || [];
+          if (lista.indexOf(nombre) === -1) lista.push(nombre);
+        }
+      });
+    }
+
+    function cdhEditar(concepto, id) {
+      CajaHoja.editando[concepto] = id;
+      var l = _cdhLineas(EstadoCajaDiaria.cajaActual, concepto).filter(function(x) { return x.id === id; })[0];
+      if (l && l.banco) CajaHoja.banco = l.banco;
+      renderCajaHoja(EstadoCajaDiaria.cajaActual);
+      var m = document.getElementById('cdh-monto-' + concepto);
+      if (m) { m.focus(); cdhVistaMonto(m); }
+    }
+
+    function cdhCancelarEdicion(concepto) {
+      delete CajaHoja.editando[concepto];
+      renderCajaHoja(EstadoCajaDiaria.cajaActual);
+    }
+
+    function cdhQuitar(id) {
+      var caja = EstadoCajaDiaria.cajaActual;
+      if (!caja) return;
+      var l = (caja.lineas || []).filter(function(x) { return x.id === id; })[0];
+      if (!l) return;
+      if (!confirm('¿Quitar «' + (l.nombre || l.concepto) + ' ' + formatearMonto(l.monto) + '»?' +
+                   (l.concepto === 'TRANSFERENCIA' ? '\n\nTambién se quita de Facturación (si la cargó la caja y no está facturada).' : ''))) return;
+      _cdhEnviar({ fn: 'cajaLineaEliminar', cajaId: caja.id, args: [caja.id, id] });
+    }
+
+    function cdhCerrar() {
+      var caja = EstadoCajaDiaria.cajaActual;
+      if (!caja || caja.estado !== 'ABIERTA') return;
+      if (_cdhPendientes().some(function(p) { return p.cajaId === caja.id; })) {
+        mostrarToast('Hay cambios sin guardar: tocá «Reintentar» antes de cerrar', 'warning');
+        return;
+      }
+      var r = caja.resumen || {};
+      var motivoEl = document.getElementById('cdhMotivo');
+      var motivo = motivoEl ? motivoEl.value.trim() : '';
+      if (!(r.retiros > 0) && !confirm('No hay retiros cargados. ¿Cerrar igual?')) return;
+      if (Math.abs(Number(r.diferencia) || 0) >= 1 && !motivo) {
+        document.getElementById('cdhMotivoGrupo').style.display = 'block';
+        if (motivoEl) motivoEl.focus();
+        mostrarToast((r.diferencia < 0 ? 'Faltan ' : 'Sobran ') + formatearMonto(Math.abs(r.diferencia)) + ': indicá el motivo', 'warning');
+        return;
+      }
+      mostrarLoading(true);
+      google.script.run
+        .withSuccessHandler(function(res) {
+          mostrarLoading(false);
+          if (res.success) {
+            mostrarToast('Caja cerrada', 'success');
+            EstadoCajaDiaria.cargado = false;
+            cargarContabilidad(true);
+          } else if (res.requiereRazon) {
+            document.getElementById('cdhMotivoGrupo').style.display = 'block';
+            mostrarToast(res.error, 'warning');
+          } else {
+            mostrarToast(res.error, 'error');
+          }
+        })
+        .withFailureHandler(function(e) { mostrarLoading(false); mostrarToast('Error: ' + e.message, 'error'); })
+        .cerrarCajaDiaria(caja.id, { razonDiferencia: motivo });
+    }
+
+    function _cdhCargarNombres() {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      google.script.run
+        .withSuccessHandler(function(r) { if (r && r.success) CajaHoja.nombres = r.nombres || {}; })
+        .withFailureHandler(function() {})
+        .cajaNombresUsados();
+    }
+
     // ── 5. IMPRESIÓN — PrintContext (NUNCA desde DOM ni Estado) ─────────────
 
     const CajaDiariaPrinter = {
@@ -21624,6 +22109,8 @@ const NombresEs = (function() {
             usuario:         caja.usuario,
             timestampCierre: caja.timestampCierre
           },
+          formato: caja.formato || 'ANTERIOR',
+          lineas: JSON.parse(JSON.stringify(caja.lineas || [])),
           // Movimientos (snapshots)
           automaticos: JSON.parse(JSON.stringify(caja.automaticos)),
           movManuales:  JSON.parse(JSON.stringify(caja.movManuales || [])),
@@ -21648,7 +22135,64 @@ const NombresEs = (function() {
        * @param {Object} ctx - PrintContext
        * @returns {string}
        */
+      /** Impresión con el formato de la hoja manual: SALIDAS | ENTRADAS y el detalle. */
+      buildHtmlHoja: function(ctx) {
+        const { caja, automaticos: a, lineas, resumen: r, empresa, config } = ctx;
+        const DIAS = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'];
+        const p = String(caja.fecha || '').split('-');
+        const dia = p.length === 3 ? DIAS[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] : '';
+        const suma = k => lineas.filter(l => l.concepto === k).reduce((s, l) => s + (Number(l.monto) || 0), 0);
+        const m = v => v ? formatearMonto(v) : '';
+        const fila = (a1, b1, a2, b2) => '<tr><td>' + a1 + '</td><td class="n">' + b1 + '</td><td>' + a2 + '</td><td class="n">' + b2 + '</td></tr>';
+        const salidas = [
+          ['C. Corriente', r.totalFiados], ['Transferencias', suma('TRANSFERENCIA')], ['Vacíos pagados', suma('VACIOS_PAGADOS')],
+          ['Vales del día', suma('VALES_DIA')], ['Vales días ant.', suma('VALES_ANTERIORES')], ['Gastos', suma('GASTO')],
+          ['Pagos internos', suma('PAGO_INTERNO')], ['Sueldos', suma('SUELDO')], ['Piso', suma('PISO')], ['Caja para mañana', r.cajaSiguiente]
+        ];
+        const entradas = [['C. Corriente', r.totalPagos], ['Ventas', suma('VENTAS')], ['Caja inicial', r.cajaInicial]];
+        let filas = '';
+        for (let i = 0; i < salidas.length; i++) {
+          const e = entradas[i] || ['', ''];
+          filas += fila(salidas[i][0], m(salidas[i][1]), e[0], m(e[1]));
+        }
+        const detalle = (titulo, k, conBanco) => {
+          const ls = lineas.filter(l => l.concepto === k);
+          if (!ls.length) return '';
+          return '<div class="det"><b>' + titulo + '</b>' + ls.map(l => '<div class="it"><span>' + escapeHtml(l.nombre || '') +
+            (conBanco && l.banco ? ' · ' + escapeHtml(l.banco) : '') + '</span><span>' + formatearMonto(l.monto) + '</span></div>').join('') +
+            '<div class="it tot"><span></span><span>' + formatearMonto(suma(k)) + '</span></div></div>';
+        };
+        const cc = (titulo, lista) => !lista || !lista.length ? '' :
+          '<div class="det"><b>' + titulo + '</b>' + lista.map(x => '<div class="it"><span>' + escapeHtml(x.cliente || '') +
+            (/vac[ií]o/i.test(x.obs || '') ? ' (vacíos)' : '') + '</span><span>' + formatearMonto(x.monto) + '</span></div>').join('') + '</div>';
+        const dif = Number(r.diferencia) || 0;
+        const difTxt = !(r.retiros > 0) ? '' : Math.abs(dif) < 1 ? 'CIERRA JUSTO' : (dif < 0 ? 'FALTAN ' : 'SOBRAN ') + formatearMonto(Math.abs(dif));
+        const css = '<style>.hj{width:100%;border-collapse:collapse;font-size:10.5pt}.hj th{font-size:12pt;padding:4px;border-bottom:2px solid #333}' +
+          '.hj th.s{color:#C62828}.hj th.e{color:#2E7D32}.hj td{padding:3px 6px;border-bottom:1px solid #ddd}.hj td.n{text-align:right;white-space:nowrap}' +
+          '.hj tr.t td{font-weight:800;border-top:2px solid #333}.res{text-align:center;margin:10px 0;font-size:12pt}.res b{font-size:18pt}' +
+          '.det{break-inside:avoid;margin:6px 0;font-size:9.5pt}.det .it{display:flex;justify-content:space-between;border-bottom:1px dotted #ccc}' +
+          '.det .tot{font-weight:700;border-bottom:none}.cols{columns:2;column-gap:18px}</style>';
+        return ['Original', 'COPIA', 'COPIA 2', 'COPIA 3'].slice(0, config.copies).map(function(etiqueta, idx) {
+          return '<div class="contab-copy-block" style="font-family:Arial,sans-serif;max-width:800px;margin:0 auto;padding:1.2rem;">' + css +
+            '<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #2E7D32;padding-bottom:6px;margin-bottom:8px;">' +
+              '<div><div style="font-size:16pt;font-weight:800;color:#2E7D32;">' + escapeHtml(empresa.nombre) + '</div><div style="font-size:13pt;font-weight:700;">CAJA</div></div>' +
+              '<div style="text-align:right;font-size:11pt;"><b>' + dia + '</b><br>' + formatearFecha(caja.fecha) +
+                (idx > 0 ? '<br><small>' + etiqueta + '</small>' : '') + '</div>' +
+            '</div>' +
+            '<table class="hj"><tr><th class="s" colspan="2">SALIDAS</th><th class="e" colspan="2">ENTRADAS</th></tr>' + filas +
+              '<tr class="t"><td>Total</td><td class="n">' + formatearMonto(r.salidas) + '</td><td>Total</td><td class="n">' + formatearMonto(r.entradas) + '</td></tr></table>' +
+            '<div class="res">Debería haber: <b>' + formatearMonto(r.esperado) + '</b></div>' +
+            '<div class="cols">' + detalle('Retiros', 'RETIRO') +
+              (difTxt ? '<div class="det" style="font-size:13pt;font-weight:800;color:' + (Math.abs(dif) < 1 ? '#2E7D32' : '#C62828') + ';">' + difTxt + '</div>' : '') +
+              (caja.razonDiferencia ? '<div class="det"><i>Motivo: ' + escapeHtml(caja.razonDiferencia) + '</i></div>' : '') +
+              detalle('Transferencias', 'TRANSFERENCIA', true) + detalle('Gastos', 'GASTO') + detalle('Pagos internos', 'PAGO_INTERNO') +
+              detalle('Sueldos', 'SUELDO') + cc('Cuenta corriente — Debe', a.detalleFiados) + cc('Cuenta corriente — Pagos', a.detallePagos) +
+            '</div></div>';
+        }).join('');
+      },
+
       buildHtml: function(ctx) {
+        if (ctx.formato === 'HOJA') return CajaDiariaPrinter.buildHtmlHoja(ctx);
         const { caja, automaticos: a, movManuales, resumen: r, empresa, config } = ctx;
         const fechaStr = formatearFecha(caja.fecha);
         const df = CajaDiariaLogica.formatDiferencia(r.diferencia);
@@ -21861,6 +22405,7 @@ const NombresEs = (function() {
         inputEl.removeAttribute('disabled');
         if (hintEl) hintEl.style.display = 'none';
       }
+      cdhVistaMonto(inputEl);
 
       abrirModal('modalAbrirCaja');
     }
@@ -21869,7 +22414,9 @@ const NombresEs = (function() {
     function contabSubmitAbrirCaja(e) {
       e.preventDefault();
       const fecha      = document.getElementById('abrirCajaFecha').value;
-      const cajaInicial = parseFloat(document.getElementById('abrirCajaInicial').value) || 0;
+      const ciLeida = parsearMontoCaja(document.getElementById('abrirCajaInicial').value);
+      if (ciLeida !== null && isNaN(ciLeida)) { mostrarToast('Ese monto no se entiende. Ej.: 65 · 62.5 · 65000', 'error'); return; }
+      const cajaInicial = ciLeida || 0;
 
       mostrarLoading(true);
       google.script.run
