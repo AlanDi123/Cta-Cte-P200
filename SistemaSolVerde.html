@@ -1930,6 +1930,24 @@
       .denom-item { flex: 0 0 96px; }
     }
 
+    /* Control de máquina: segunda pasada por denominación */
+    .denom-control {
+      width: 100%;
+      margin-top: 0.35rem;
+      padding: 0.3rem 0.4rem;
+      font-size: 0.85rem;
+      text-align: center;
+      border: 1px dashed var(--sv-borde);
+      border-radius: var(--sv-radius);
+      background: var(--sv-superficie);
+      color: var(--sv-texto);
+    }
+    .denom-item.control-ok { box-shadow: inset 0 0 0 2px var(--sv-exito); }
+    .denom-item.control-mal { box-shadow: inset 0 0 0 2px var(--sv-peligro); }
+    .denom-control-estado { display: block; font-size: 0.68rem; margin-top: 0.2rem; min-height: 0.9rem; }
+    .denom-item.control-ok .denom-control-estado { color: var(--sv-exito); }
+    .denom-item.control-mal .denom-control-estado { color: var(--sv-peligro); font-weight: 600; }
+
     .denom-label {
       display: block;
       font-size: 0.75rem;
@@ -2443,6 +2461,41 @@
     }
 
     /* Diferencia alert */
+    /* ── Caja Diaria con el formato de la hoja ── */
+    .cdh-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+    @media (max-width: 900px) { .cdh-grid { grid-template-columns: 1fr; } }
+    .cdh-col h3 { margin: 0 0 .75rem; font-size: 1.05rem; letter-spacing: .06em; }
+    .cdh-entradas h3 { color: var(--sv-exito); }
+    .cdh-salidas h3 { color: var(--sv-peligro); }
+    .cdh-fila { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .45rem 0; border-bottom: 1px solid var(--sv-borde); }
+    .cdh-fila .cdh-etq { font-weight: 600; }
+    .cdh-fila .cdh-val { font-weight: 700; white-space: nowrap; }
+    .cdh-monto { width: 9.5rem; max-width: 42vw; text-align: right; }
+    .cdh-vista { display: block; font-size: .72rem; color: var(--sv-texto-muted); text-align: right; min-height: .9rem; }
+    .cdh-vista.mal { color: var(--sv-peligro); }
+    .cdh-auto { font-size: .72rem; font-weight: 600; color: var(--sv-texto-muted); border: 1px solid var(--sv-borde); border-radius: 999px; padding: 0 .4rem; margin-left: .35rem; }
+    .cdh-lista { padding: .5rem 0; border-bottom: 1px solid var(--sv-borde); }
+    .cdh-lista-cab { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; margin-bottom: .3rem; }
+    .cdh-subtotal { font-weight: 700; border: 1.5px solid var(--sv-texto-muted); border-radius: 999px; padding: 0 .5rem; }
+    .cdh-item { display: flex; align-items: center; gap: .4rem; padding: .2rem 0; font-size: .92rem; }
+    .cdh-item .cdh-nom { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .cdh-item .btn { padding: .15rem .4rem; min-height: 0; }
+    .cdh-alta { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .3rem; align-items: flex-start; }
+    .cdh-alta .form-input { padding: .4rem .55rem; }
+    .cdh-alta .cdh-alta-nom { flex: 1 1 8rem; min-width: 0; }
+    .cdh-alta .cdh-alta-monto { flex: 0 1 7.5rem; }
+    .cdh-total { display: flex; justify-content: space-between; padding-top: .6rem; font-size: 1.05rem; font-weight: 800; }
+    .cdh-resultado { text-align: center; }
+    .cdh-resultado .cdh-cuenta { font-size: .95rem; color: var(--sv-texto-secundario); }
+    .cdh-resultado .cdh-esperado { font-size: 2rem; font-weight: 800; color: var(--sv-primario); }
+    .cdh-dif { font-size: 1.6rem; font-weight: 800; text-align: center; padding: .5rem; border-radius: var(--sv-radius); margin-top: .6rem; }
+    .cdh-dif.falta { color: var(--sv-peligro); background: rgba(198, 40, 40, .08); }
+    .cdh-dif.sobra { color: var(--sv-info, #1565C0); background: rgba(21, 101, 192, .08); }
+    .cdh-dif.justo { color: var(--sv-exito); background: rgba(46, 125, 50, .08); }
+    .cdh-guardado { font-size: .8rem; color: var(--sv-texto-muted); }
+    .cdh-bancos { display: flex; gap: .25rem; flex-wrap: wrap; }
+    .cdh-bancos .banco-option { flex: 0 1 auto; min-width: 0; padding: .3rem .5rem; font-size: .75rem; white-space: nowrap; }
+
     .contab-dif-ok {
       padding: 0.5rem 0.75rem;
       background: #E8F5E9;
@@ -3308,12 +3361,37 @@
 
       <!-- MODULO: ARQUEO DE EFECTIVO -->
       <div class="module-view" id="module-arqueo-efectivo">
-        <h2 style="margin-bottom: 1rem;" class="no-print">Arqueo de Efectivo</h2>
+        <div class="no-print" style="display:flex;align-items:baseline;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:1rem;">
+          <h2 style="margin:0;">Arqueo de Efectivo</h2>
+          <span id="arqEstadoGuardado" style="font-size:.8rem;color:var(--sv-texto-muted);" aria-live="polite"></span>
+        </div>
 
         <!-- Formulario de arqueo - solo visible en pantalla, NO en impresión -->
         <div class="arqueo-form-content">
           <div class="card">
-            <div class="card-title">Billetes</div>
+            <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;">
+              <span>Billetes</span>
+              <label class="no-print" style="display:inline-flex;align-items:center;gap:.4rem;font-size:.85rem;font-weight:normal;cursor:pointer;">
+                <input type="checkbox" id="arqControlActivo" onchange="ArqControl.activar(this.checked)">
+                🔁 Control de máquina (2ª pasada)
+              </label>
+            </div>
+            <div id="arqControlAyuda" class="no-print" style="display:none;margin-bottom:.75rem;padding:.6rem .8rem;border-radius:var(--sv-radius);background:var(--sv-superficie-elevada);font-size:.82rem;">
+              Pasá cada fajo <strong>dos veces</strong> por la máquina y anotá la 2ª pasada debajo de cada billete.
+              Si no coinciden, el casillero se pone en rojo: <strong>recontá ese fajo</strong> (a mano o una 3ª vez).
+              <div id="arqControlResumen" style="margin-top:.35rem;font-weight:600;"></div>
+              <details style="margin-top:.5rem;">
+                <summary style="cursor:pointer;">¿Por qué la máquina cuenta de más o de menos?</summary>
+                <ul style="margin:.4rem 0 0 1.1rem;padding:0;line-height:1.45;">
+                  <li><strong>Billetes pegados o doblados</strong> cuentan como uno (cuenta de menos): aireá el fajo y alineálo antes de pasarlo.</li>
+                  <li><strong>Billetes gastados, rotos o con cinta</strong> se saltean o se traban: separalos y contalos a mano.</li>
+                  <li><strong>Series nuevas y viejas mezcladas</strong>: si la máquina falla con una serie, pasá cada serie por separado.
+                    Las máquinas suelen necesitar una actualización para series nuevas: consultá al vendedor.</li>
+                  <li><strong>Sensores sucios</strong> (polvo de los billetes): limpialos seguido con un pincel seco o aire, con la máquina apagada.</li>
+                  <li>Usá la máquina en modo <strong>cantidad</strong> por denominación (no mezcles valores en una pasada) y armá fajos de 100.</li>
+                </ul>
+              </details>
+            </div>
             <div class="contador-grid" id="gridBilletes"></div>
 
             <div style="margin-top: 1rem; padding-top: 1rem; border-top: 2px solid var(--sv-borde);">
@@ -5071,6 +5149,11 @@
               </div>
             </div>
 
+            <!-- Caja con el formato de la hoja manual (la arma renderCajaHoja) -->
+            <div id="contabHoja" style="display:none;"></div>
+
+            <!-- Formato anterior (cajas cerradas antes del formato hoja) -->
+            <div id="contabAnterior">
             <!-- Movimientos Automáticos (solo lectura) -->
             <div class="card">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
@@ -5142,6 +5225,7 @@
               </div>
             </div>
 
+            </div><!-- /contabAnterior -->
           </div><!-- /contabCajaContent -->
         </div><!-- /contabPanelCaja -->
 
@@ -5173,8 +5257,8 @@
                   <tr>
                     <th>Fecha</th>
                     <th>Estado</th>
-                    <th style="text-align:right;">C. Inicial</th>
-                    <th style="text-align:right;">C. Final</th>
+                    <th style="text-align:right;">Debería haber</th>
+                    <th style="text-align:right;">Retiros</th>
                     <th style="text-align:right;">Diferencia</th>
                     <th class="no-print">Acciones</th>
                   </tr>
@@ -5415,7 +5499,7 @@
         </div>
         <div class="form-group">
           <label class="form-label">Caja Inicial *</label>
-          <input type="number" class="form-input" id="abrirCajaInicial" step="0.01" min="0" value="0" required>
+          <span style="display:block;"><input type="text" inputmode="decimal" class="form-input" id="abrirCajaInicial" placeholder="Ej.: 65 = $65.000" oninput="cdhVistaMonto(this)" autocomplete="off"><span class="cdh-vista" style="text-align:left;"></span></span>
           <div id="abrirCajaInicialHint" style="display:none; font-size:0.78rem; margin-top:0.3rem; color:var(--sv-info); padding:0.3rem 0.5rem; background:var(--sv-superficie-elevada); border-radius:4px; border-left:3px solid var(--sv-info);">
             🔒 Valor fijado por el cierre del día anterior.
           </div>
@@ -6932,9 +7016,10 @@
       // FASE 5: Aplicar configuración visual desde la nube (actualiza localStorage si cambió)
       cargarYAplicarConfigVisual();
 
-      // Pre-cargar borrador en background para que esté listo al navegar a Caja
+      // Borrador del arqueo: observar cambios desde el arranque y traer la versión más nueva
       setTimeout(function() {
-        _cargarBorradorNube();
+        ArqBorrador.iniciar();
+        ArqBorrador.cargar();
       }, 800);
 
       // Precargar todos los módulos en background cuando el navegador esté idle
@@ -7319,187 +7404,415 @@
     }
 
     // ============================================================================
-    // FASE 2: BORRADORES EN LA NUBE - AUTO-SAVE
+    // ARQUEO: BORRADOR QUE NUNCA SE PIERDE
+    //
+    // Antes se perdía lo cargado (en todo o en parte) por cinco motivos:
+    //   1. Agregar o borrar una fila, o cargar un proveedor desde el remito, no
+    //      disparaba el guardado (solo se guardaba al tipear).
+    //   2. Se guardaba 2,5 s después del último cambio: si uno salía antes, al
+    //      volver se cargaba la versión vieja de la nube ENCIMA de lo nuevo.
+    //   3. Al restaurar se descartaban las filas que todavía no tenían monto.
+    //   4. La nube admitía hasta 8,5 KB: un remito largo hacía fallar el guardado
+    //      en silencio.
+    //   5. Cada vez que se entraba al módulo se pisaba la pantalla con la nube.
+    //
+    // Ahora:
+    //   - Cada cambio (tipear, agregar, borrar, remito) se guarda AL INSTANTE en
+    //     este equipo y en menos de 1 s en la nube; al salir del módulo o cerrar
+    //     la pestaña se sube enseguida.
+    //   - Cada versión lleva la hora del cambio (ts). Solo se aplica una versión
+    //     MÁS NUEVA que la que está en pantalla; nunca una más vieja. El servidor
+    //     tampoco acepta una versión más vieja que la que ya tiene.
+    //   - La nube se guarda en partes: no hay límite práctico de tamaño.
     // ============================================================================
+    var ArqBorrador = {
+      CLAVE_LOCAL: 'sv_arqueo_borrador',
+      tsPantalla: 0,       // ts de lo que se ve en pantalla
+      aplicando: false,    // mientras se restaura, los cambios no cuentan como del usuario
+      pendiente: null,     // borrador a aplicar cuando la grilla de billetes exista
+      _timer: null,
+      _subiendo: false,
+      _otraVez: false,
 
-    function _serializarEstadoCaja() {
-      const billetes = {};
-      // Guardar los cuatro contadores con sus denominaciones separadas
-      document.querySelectorAll('.denom-input').forEach(input => {
-        const contador = input.dataset.contador || 'General';
-        const tipo = input.dataset.tipo;
-        if (!billetes[contador]) billetes[contador] = {};
-        billetes[contador][tipo] = input.value;
-      });
-
-      const proveedores = [];
-      document.querySelectorAll('#listaProveedores .proveedor-item').forEach(item => {
-        const desc = item.querySelector('.prov-desc');
-        const monto = item.querySelector('.prov-monto');
-        proveedores.push({ descripcion: desc ? desc.value : '', monto: monto ? monto.value : '', remito: item.dataset.remito || '' });
-      });
-
-      const gastos = [];
-      document.querySelectorAll('#listaGastos > div').forEach(item => {
-        const inputs = item.querySelectorAll('input');
-        gastos.push({ descripcion: inputs[0] ? inputs[0].value : '', monto: inputs[1] ? inputs[1].value : '' });
-      });
-
-      const ingresos = [];
-      document.querySelectorAll('#listaIngresos > div').forEach(item => {
-        const inputs = item.querySelectorAll('input');
-        ingresos.push({ descripcion: inputs[0] ? inputs[0].value : '', monto: inputs[1] ? inputs[1].value : '' });
-      });
-
-      return JSON.stringify({ billetes, proveedores, gastos, ingresos, ts: Date.now() });
-    }
-
-    function _restaurarEstadoCaja(datosJSON, modoSilencioso) {
-      try {
-        const datos = JSON.parse(datosJSON);
-        if (!datos) return;
-
-        // BUGFIX D2: era [data-denom=...] (no existe); el atributo real es data-tipo
-        if (datos.billetes) {
-          const isGrouped = Object.values(datos.billetes).some(v => typeof v === 'object' && v !== null);
-          if (isGrouped) {
-            Object.entries(datos.billetes).forEach(([contador, grupo]) => {
-              if (typeof grupo !== 'object' || !grupo) return;
-              Object.entries(grupo).forEach(([tipo, val]) => {
-                if (!val || val === '0') return;
-                const input = document.querySelector(`.denom-input[data-tipo="${tipo}"][data-contador="${contador}"]`);
-                if (input) { input.value = val; }
-              });
-            });
-          } else {
-            Object.entries(datos.billetes).forEach(([tipo, val]) => {
-              if (!val || val === '0') return;
-              const input = document.querySelector(`.denom-input[data-tipo="${tipo}"]`);
-              if (input) { input.value = val; }
-            });
+      serializar: function() {
+        var billetes = {};
+        document.querySelectorAll('#module-arqueo-efectivo .denom-input').forEach(function(input) {
+          var contador = input.dataset.contador || 'General';
+          if (!billetes[contador]) billetes[contador] = {};
+          billetes[contador][input.dataset.tipo] = input.value;
+          if (input.dataset.control !== undefined && input.dataset.control !== '') {
+            billetes[contador][input.dataset.tipo + '#control'] = input.dataset.control;
           }
-          calcularTotalEfectivo();
-        }
+        });
+        var filas = function(sel, desc, monto) {
+          return Array.prototype.map.call(document.querySelectorAll(sel), function(item) {
+            var d = item.querySelector(desc), m = item.querySelector(monto);
+            return { descripcion: d ? d.value : '', monto: m ? m.value : '', remito: item.dataset.remito || '' };
+          });
+        };
+        return {
+          billetes: billetes,
+          proveedores: filas('#listaProveedores .proveedor-item', '.prov-desc', '.prov-monto'),
+          gastos: filas('#listaGastos > div', 'input:nth-of-type(1)', 'input:nth-of-type(2)'),
+          ingresos: filas('#listaIngresos > div', 'input:nth-of-type(1)', 'input:nth-of-type(2)')
+        };
+      },
 
-        // BUGFIX D3: proveedores se serializaban pero nunca se restauraban
-        // BUGFIX B: d.monto es negativo en la hoja (-500); el input espera positivo
-        if (datos.proveedores && datos.proveedores.length > 0) {
-          document.getElementById('listaProveedores').innerHTML = '';
-          datos.proveedores.forEach(p => {
-            if (!p.monto) return;
-            agregarProveedor();
-            const items = document.querySelectorAll('#listaProveedores .proveedor-item');
-            const ultimo = items[items.length - 1];
-            if (ultimo) {
-              const descInput = ultimo.querySelector('.prov-desc');
-              const montoInput = ultimo.querySelector('.prov-monto');
-              if (descInput) descInput.value = p.descripcion || p.nombre || '';
-              if (montoInput) montoInput.value = Math.abs(Number(p.monto)) || 0;
-              if (p.remito) {
-                ultimo.dataset.remito = p.remito;
-                ultimo.dataset.remitoId = 'rem-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
-                _asegurarBotonVerRemito(ultimo);
+      _leerLocal: function() {
+        try {
+          var raw = localStorage.getItem(this.CLAVE_LOCAL);
+          var b = raw ? JSON.parse(raw) : null;
+          return (b && b.ts) ? b : null;
+        } catch (e) { return null; }
+      },
+
+      _escribirLocal: function(b) {
+        try { localStorage.setItem(this.CLAVE_LOCAL, JSON.stringify(b)); return true; } catch (e) { return false; }
+      },
+
+      _indicador: function(texto, color) {
+        var el = document.getElementById('arqEstadoGuardado');
+        if (!el) return;
+        el.textContent = texto;
+        el.style.color = color || 'var(--sv-texto-muted)';
+      },
+
+      _contenido: null,    // huella de lo que hay en pantalla en la última versión
+
+      /** Huella del contenido: los billetes en 0 o vacíos no cuentan. */
+      _huella: function(datos) {
+        var b = {};
+        Object.keys(datos.billetes || {}).forEach(function(cont) {
+          var g = datos.billetes[cont] || {};
+          Object.keys(g).forEach(function(k) {
+            var v = g[k];
+            if (v !== '' && v !== null && v !== undefined && String(v) !== '0') b[cont + '|' + k] = String(v);
+          });
+        });
+        var filas = function(l) { return (l || []).map(function(f) { return [f.descripcion || '', f.monto === undefined ? '' : String(f.monto), f.remito || '']; }); };
+        return JSON.stringify([b, filas(datos.proveedores), filas(datos.gastos), filas(datos.ingresos)]);
+      },
+
+      /** El usuario cambió algo: se guarda ya en el equipo y enseguida en la nube. */
+      cambio: function() {
+        if (this.aplicando) return;
+        var datos = this.serializar();
+        var json = this._huella(datos);
+        // Un 'change' al perder el foco, sin cambio real, NO crea una versión nueva:
+        // si no, un equipo que solo miró le ganaría a otro que sí editó
+        if (json === this._contenido) return;
+        // Formulario vacío que nunca tuvo datos (p. ej. antes de que llegue la nube): nada que guardar
+        if (this._contenido === null && json === this._huella({ billetes: {}, proveedores: [], gastos: [], ingresos: [] })) return;
+        this._contenido = json;
+        var b = { ts: Date.now(), datos: datos };
+        this.tsPantalla = b.ts;
+        this._escribirLocal(b);
+        this._indicador('Guardando…');
+        var self = this;
+        clearTimeout(this._timer);
+        this._timer = setTimeout(function() { self.subir(); }, 700);
+      },
+
+      /** Sube lo último que haya en el equipo. Nunca dos subidas a la vez (no se pisan). */
+      subir: function() {
+        clearTimeout(this._timer);
+        var b = this._leerLocal();
+        if (!b) return;
+        if (this._subiendo) { this._otraVez = true; return; }
+        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+          this._indicador('Guardado en este equipo', 'var(--sv-advertencia)');
+          return;
+        }
+        this._subiendo = true;
+        var self = this;
+        var fin = function() {
+          self._subiendo = false;
+          if (self._otraVez) { self._otraVez = false; self.subir(); }
+        };
+        google.script.run
+          .withSuccessHandler(function(r) {
+            if (r && r.success) {
+              // Otro equipo guardó algo más nuevo: se muestra eso (lo más nuevo gana)
+              if (r.ignorado && r.vigente && r.vigente.ts > self.tsPantalla) self.aplicar(r.vigente);
+              else self._indicador('✓ Guardado', 'var(--sv-exito)');
+            } else {
+              self._indicador('Guardado solo en este equipo', 'var(--sv-advertencia)');
+            }
+            fin();
+          })
+          .withFailureHandler(function() {
+            self._indicador('Sin conexión: guardado en este equipo', 'var(--sv-advertencia)');
+            fin();
+          })
+          .guardarBorradorArqueo({ ts: b.ts, datos: JSON.stringify(b.datos) });
+      },
+
+      /** Trae lo de la nube y aplica la versión más nueva entre nube y equipo, si supera a la pantalla. */
+      cargar: function() {
+        var self = this;
+        var local = this._leerLocal();
+        if (local && local.ts > this.tsPantalla) this.aplicar(local);
+        if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+        google.script.run
+          .withSuccessHandler(function(r) {
+            var nube = r && r.success && r.borrador ? r.borrador : null;
+            if (nube && typeof nube.datos === 'string') {
+              try { nube = { ts: Number(nube.ts) || 0, datos: JSON.parse(nube.datos) }; } catch (e) { nube = null; }
+            }
+            if (nube && nube.ts > self.tsPantalla) {
+              self.aplicar(nube);
+              self._escribirLocal(nube);
+            } else if (!nube) {
+              self._migrarViejo();
+            } else if (local && local.ts > nube.ts) {
+              self.subir();   // lo del equipo es más nuevo que la nube: se sube
+            }
+          })
+          .withFailureHandler(function() {})
+          .obtenerBorradorArqueo();
+      },
+
+      /** Borrador del sistema anterior (una sola clave, sin versión): se toma una vez. */
+      _migrarViejo: function() {
+        var self = this;
+        google.script.run
+          .withSuccessHandler(function(res) {
+            if (!res || !res.success || !res.datos) return;
+            try {
+              var viejo = JSON.parse(res.datos);
+              var ts = Number(viejo.ts) || 1;
+              if (ts > self.tsPantalla) {
+                self.aplicar({ ts: ts, datos: viejo });
+                self._escribirLocal({ ts: ts, datos: viejo });
+                self.subir();
               }
-            }
-          });
-          document.querySelectorAll('#listaProveedores .prov-sugerencias').forEach(div => {
-            div.style.display = 'none';
-            div.innerHTML = '';
-          });
+            } catch (e) {}
+          })
+          .withFailureHandler(function() {})
+          .obtenerBorradorCaja('local');
+      },
+
+      /** Pone un borrador en pantalla. Si la grilla de billetes no existe todavía, espera. */
+      aplicar: function(b) {
+        if (!b || !b.datos) return;
+        if (!document.querySelector('#module-arqueo-efectivo .denom-input')) { this.pendiente = b; return; }
+        this.pendiente = null;
+        this.aplicando = true;
+        try {
+          _restaurarEstadoCaja(b.datos);
+          this.tsPantalla = b.ts;
+          this._contenido = this._huella(this.serializar());
+          this._indicador('✓ Guardado', 'var(--sv-exito)');
+        } finally {
+          this._descartarAvisos();
+          this.aplicando = false;
         }
+      },
 
-        // BUGFIX B: d.monto es negativo en la hoja; el input espera positivo
-        if (datos.gastos && datos.gastos.length > 0) {
-          document.getElementById('listaGastos').innerHTML = '';
-          datos.gastos.forEach(g => {
-            if (!g.monto) return;
-            agregarGasto();
-            const divs = document.querySelectorAll('#listaGastos > div');
-            const ultimo = divs[divs.length - 1];
-            if (ultimo) {
-              const inputs = ultimo.querySelectorAll('input');
-              if (inputs[0]) inputs[0].value = g.descripcion;
-              if (inputs[1]) inputs[1].value = Math.abs(Number(g.monto)) || 0;
-            }
-          });
+      /** Los avisos del observador llegan después: los de una restauración no son del usuario. */
+      _descartarAvisos: function() {
+        if (this._obs) { try { this._obs.takeRecords(); } catch (e) {} }
+      },
+
+      /** Después de guardar el cierre o de «Nuevo arqueo»: vacío, con versión nueva (pisa borradores viejos). */
+      vaciar: function() {
+        var b = { ts: Date.now(), datos: { billetes: {}, proveedores: [], gastos: [], ingresos: [] } };
+        this.tsPantalla = b.ts;
+        this._contenido = this._huella(this.serializar());
+        this._escribirLocal(b);
+        this.subir();
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run.withSuccessHandler(function() {}).withFailureHandler(function() {}).eliminarBorradorCaja('local');
         }
+      },
 
-        // BUGFIX B: d.monto es negativo en la hoja; el input espera positivo
-        if (datos.ingresos && datos.ingresos.length > 0) {
-          document.getElementById('listaIngresos').innerHTML = '';
-          datos.ingresos.forEach(ing => {
-            if (!ing.monto) return;
-            agregarIngreso();
-            const divs = document.querySelectorAll('#listaIngresos > div');
-            const ultimo = divs[divs.length - 1];
-            if (ultimo) {
-              const inputs = ultimo.querySelectorAll('input');
-              if (inputs[0]) inputs[0].value = ing.descripcion;
-              if (inputs[1]) inputs[1].value = Math.abs(Number(ing.monto)) || 0;
-            }
-          });
-        }
-
-        calcularNetoArqueo();
-        if (!modoSilencioso) mostrarToast('Borrador restaurado desde la nube', 'info');
-      } catch (e) {
-        console.error('Error restaurando borrador', e);
-      }
-    }
-
-    const _autoSaveBorradorFn = debounce(function() {
-      const datosJSON = _serializarEstadoCaja();
-      google.script.run
-        .withSuccessHandler(function() {})
-        .withFailureHandler(function(e) { console.warn('AutoSave borrador falló:', e.message); })
-        .guardarBorradorCaja('local', datosJSON);
-    }, 2500);
-
-    function _inicializarAutoSaveCaja() {
-      const contenedor = document.getElementById('module-arqueo-efectivo');
-      if (!contenedor || contenedor._autoSaveInited) return;
-      contenedor._autoSaveInited = true;
-      contenedor.addEventListener('input', _autoSaveBorradorFn);
-      contenedor.addEventListener('change', _autoSaveBorradorFn);
-    }
-
-    function _cargarBorradorNube() {
-      // BUG 2 FIX: la restauración se hace con scroll bloqueado para que
-      // el usuario no sienta el salto de pantalla mientras se inyectan
-      // los items de proveedores/gastos/ingresos en el DOM.
-      google.script.run
-        .withSuccessHandler(function(res) {
-          if (!res.success || !res.datos) return;
-          const mainContent = document.querySelector('.main-content');
-          const scrollAntes = mainContent ? mainContent.scrollTop : 0;
-          _restaurarEstadoCaja(res.datos, true);
-          // Restaurar la posición exacta de scroll después de la inyección DOM
-          if (mainContent) {
-            requestAnimationFrame(function() {
-              mainContent.scrollTop = scrollAntes;
+      iniciar: function() {
+        var mod = document.getElementById('module-arqueo-efectivo');
+        if (!mod || mod._borradorIniciado) return;
+        mod._borradorIniciado = true;
+        var self = this;
+        var alCambiar = function() { self.cambio(); };
+        mod.addEventListener('input', alCambiar);
+        mod.addEventListener('change', alCambiar);
+        // Agregar / borrar filas y cargar remitos no tipean nada: se observan
+        try {
+          var obs = self._obs = new MutationObserver(function(cambios) {
+            if (self.aplicando) return;
+            var importa = cambios.some(function(c) {
+              return c.type === 'childList' ? (c.addedNodes.length || c.removedNodes.length) : c.attributeName === 'data-remito';
             });
+            if (importa) self.cambio();
+          });
+          ['listaProveedores', 'listaGastos', 'listaIngresos'].forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el) obs.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-remito'] });
+          });
+        } catch (e) {}
+        // Al ocultar o cerrar la pestaña, se sube lo pendiente
+        document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'hidden') self.subir(); });
+        window.addEventListener('pagehide', function() { self.subir(); });
+      }
+    };
+
+    // ============================================================================
+    // CONTROL DE MÁQUINA CONTADORA
+    //
+    // La máquina a veces cuenta de más o de menos (billetes pegados, gastados,
+    // series mezcladas). Con el control activo, cada denominación lleva una
+    // segunda pasada: si no coincide con la primera, ese casillero queda en rojo
+    // para recontar. La 2ª pasada se guarda en el borrador (data-control) y no
+    // cambia el total: manda la primera, que es la que se recontó y corrigió.
+    // ============================================================================
+    var ArqControl = {
+      CLAVE: 'sv_arqueo_control',
+      activo: function() {
+        try { return localStorage.getItem(this.CLAVE) === '1'; } catch (e) { return false; }
+      },
+      activar: function(si) {
+        try { localStorage.setItem(this.CLAVE, si ? '1' : '0'); } catch (e) {}
+        this.refrescar();
+      },
+      /** Pone o saca la 2ª pasada en cada billete y recalcula el estado. */
+      refrescar: function() {
+        var activo = this.activo();
+        var casilla = document.getElementById('arqControlActivo');
+        if (casilla) casilla.checked = activo;
+        var ayuda = document.getElementById('arqControlAyuda');
+        if (ayuda) ayuda.style.display = activo ? 'block' : 'none';
+        var self = this;
+        document.querySelectorAll('#gridBilletes .denom-item').forEach(function(item) {
+          var principal = item.querySelector('.denom-input');
+          var ctrl = item.querySelector('.denom-control');
+          if (!activo) {
+            if (ctrl) ctrl.remove();
+            var est = item.querySelector('.denom-control-estado');
+            if (est) est.remove();
+            item.classList.remove('control-ok', 'control-mal');
+            return;
           }
-        })
-        .withFailureHandler(function(e) { console.warn('Cargar borrador falló:', e.message); })
-        .obtenerBorradorCaja('local');
+          if (!ctrl) {
+            ctrl = document.createElement('input');
+            ctrl.type = 'number'; ctrl.min = '0'; ctrl.className = 'denom-control';
+            ctrl.setAttribute('inputmode', 'numeric');
+            ctrl.setAttribute('aria-label', '2ª pasada ' + (item.querySelector('.denom-label') || {}).textContent);
+            ctrl.placeholder = '2ª pasada';
+            // Se guarda en el billete ANTES de que el módulo serialice el borrador
+            ctrl.addEventListener('input', function() { principal.dataset.control = ctrl.value; self.evaluar(item); self.resumen(); });
+            item.appendChild(ctrl);
+            var estado = document.createElement('span');
+            estado.className = 'denom-control-estado';
+            item.appendChild(estado);
+          }
+          ctrl.value = principal.dataset.control || '';
+          self.evaluar(item);
+        });
+        this.resumen();
+      },
+      evaluar: function(item) {
+        var principal = item.querySelector('.denom-input');
+        var ctrl = item.querySelector('.denom-control');
+        var estado = item.querySelector('.denom-control-estado');
+        item.classList.remove('control-ok', 'control-mal');
+        if (!ctrl || !estado) return;
+        var a = parseInt(principal.value, 10) || 0;
+        if (ctrl.value === '') { estado.textContent = a > 0 ? 'falta 2ª' : ''; return; }
+        var b = parseInt(ctrl.value, 10) || 0;
+        if (a === b) { item.classList.add('control-ok'); estado.textContent = '✓ coincide'; }
+        else { item.classList.add('control-mal'); estado.textContent = 'recontar (' + (b > a ? '+' : '') + (b - a) + ')'; }
+      },
+      /** {controlados, coinciden, distintos, faltan} sobre los billetes con cantidad. */
+      estado: function() {
+        var r = { controlados: 0, coinciden: 0, distintos: [], faltan: 0 };
+        document.querySelectorAll('#gridBilletes .denom-input').forEach(function(i) {
+          var a = parseInt(i.value, 10) || 0;
+          var c = i.dataset.control;
+          if (!a && (c === undefined || c === '')) return;
+          if (c === undefined || c === '') { r.faltan++; return; }
+          r.controlados++;
+          if ((parseInt(c, 10) || 0) === a) r.coinciden++;
+          else r.distintos.push((i.dataset.contador || '') + ' · ' + ((i.closest('.denom-item') || {}).querySelector ? i.closest('.denom-item').querySelector('.denom-label').textContent : i.dataset.tipo));
+        });
+        return r;
+      },
+      resumen: function() {
+        var el = document.getElementById('arqControlResumen');
+        if (!el) return;
+        var r = this.estado();
+        if (!r.controlados && !r.faltan) { el.textContent = ''; return; }
+        el.innerHTML = r.coinciden + ' coinciden' +
+          (r.distintos.length ? ' · <span style="color:var(--sv-peligro);">' + r.distintos.length + ' para recontar</span>' : '') +
+          (r.faltan ? ' · ' + r.faltan + ' sin 2ª pasada' : '');
+      }
+    };
+
+    /** Compatibilidad: código viejo que llamaba a estas funciones. */
+    function _serializarEstadoCaja() { return JSON.stringify(Object.assign(ArqBorrador.serializar(), { ts: Date.now() })); }
+    function _autoSaveBorradorFn() { ArqBorrador.cambio(); }
+    function _inicializarAutoSaveCaja() { ArqBorrador.iniciar(); }
+    function _cargarBorradorNube() { ArqBorrador.cargar(); }
+
+    /**
+     * Pone en pantalla un estado de arqueo. Deja EXACTAMENTE lo del borrador:
+     * los billetes que no figuran quedan en 0 y se conservan las filas aunque
+     * todavía no tengan monto.
+     */
+    function _restaurarEstadoCaja(datos) {
+      if (typeof datos === 'string') {
+        try { datos = JSON.parse(datos); } catch (e) { return; }
+      }
+      if (!datos) return;
+      var billetes = datos.billetes || {};
+      var agrupado = Object.keys(billetes).some(function(k) { return billetes[k] && typeof billetes[k] === 'object'; });
+      document.querySelectorAll('#module-arqueo-efectivo .denom-input').forEach(function(input) {
+        var grupo = agrupado ? (billetes[input.dataset.contador] || {}) : billetes;
+        var v = grupo[input.dataset.tipo];
+        input.value = (v === undefined || v === null || v === '') ? 0 : v;
+        var ctrl = grupo[input.dataset.tipo + '#control'];
+        input.dataset.control = (ctrl === undefined || ctrl === null) ? '' : ctrl;
+      });
+      if (typeof ArqControl !== 'undefined') ArqControl.refrescar();
+      calcularTotalEfectivo();
+
+      document.getElementById('listaProveedores').innerHTML = '';
+      (datos.proveedores || []).forEach(function(p) {
+        var fila = crearFilaProveedorEnLista(p.descripcion || p.nombre || '', Math.abs(Number(p.monto)) || 0, p.remito || null);
+        if (fila && (p.monto === '' || p.monto === undefined)) fila.querySelector('.prov-monto').value = '';
+      });
+      var llenar = function(idLista, agregar, filas) {
+        document.getElementById(idLista).innerHTML = '';
+        (filas || []).forEach(function(f) {
+          agregar();
+          var divs = document.querySelectorAll('#' + idLista + ' > div');
+          var ultimo = divs[divs.length - 1];
+          var inputs = ultimo ? ultimo.querySelectorAll('input') : [];
+          if (inputs[0]) inputs[0].value = f.descripcion || '';
+          if (inputs[1]) inputs[1].value = (f.monto === '' || f.monto === undefined || f.monto === null) ? '' : Math.abs(Number(f.monto)) || 0;
+        });
+      };
+      llenar('listaGastos', agregarGasto, datos.gastos);
+      llenar('listaIngresos', agregarIngreso, datos.ingresos);
+      calcularNetoArqueo();
     }
 
-
-    // BUG F FIX: limpia TODOS los campos del arqueo y el borrador en la nube
+    // Limpia todo el arqueo para empezar uno nuevo
     function limpiarArqueoCompleto() {
       if (!confirm('¿Limpiar todos los datos del arqueo para comenzar uno nuevo?\n\nSe borrarán billetes, proveedores, gastos e ingresos.')) return;
-      document.querySelectorAll('.denom-input').forEach(function(i) { i.value = 0; });
-      document.getElementById('listaProveedores').innerHTML = '';
-      document.querySelectorAll('.prov-sugerencias').forEach(div => { div.style.display = 'none'; div.innerHTML = ''; });
-      document.getElementById('listaGastos').innerHTML = '';
-      document.getElementById('listaIngresos').innerHTML = '';
-      Estado.arqueo = {};
-      calcularTotalEfectivo();
+      ArqBorrador.aplicando = true;
+      try {
+        document.querySelectorAll('.denom-input').forEach(function(i) { i.value = 0; i.dataset.control = ''; });
+        document.getElementById('listaProveedores').innerHTML = '';
+        document.querySelectorAll('.prov-sugerencias').forEach(div => { div.style.display = 'none'; div.innerHTML = ''; });
+        document.getElementById('listaGastos').innerHTML = '';
+        document.getElementById('listaIngresos').innerHTML = '';
+        Estado.arqueo = {};
+        if (typeof ArqControl !== 'undefined') ArqControl.refrescar();
+        calcularTotalEfectivo();
+      } finally {
+        ArqBorrador._descartarAvisos();
+        ArqBorrador.aplicando = false;
+      }
+      ArqBorrador.vaciar();
       mostrarToast('Arqueo limpiado. Listo para comenzar nuevo registro.', 'info');
-      google.script.run
-        .withSuccessHandler(function() {})
-        .withFailureHandler(function(e) { console.warn('Eliminar borrador falló:', e.message); })
-        .eliminarBorradorCaja('local');
     }
 
     // ============================================================================
@@ -8170,6 +8483,11 @@
     }
 
     function _navegarADirecto(modulo) {
+      // Al salir del arqueo se sube el borrador en el acto (no se espera)
+      const _moduloPrevio = document.querySelector('.module-view.active');
+      if (_moduloPrevio && _moduloPrevio.id === 'module-arqueo-efectivo' && modulo !== 'arqueo-efectivo' && typeof ArqBorrador !== 'undefined') {
+        ArqBorrador.subir();
+      }
       // Verificar que existe el módulo
       const targetModule = document.getElementById('module-' + modulo);
       if (!targetModule) {
@@ -12285,6 +12603,13 @@ const NombresEs = (function() {
     function renderDenominaciones() {
       if (!Estado.configuracion) return;
 
+      // Redibujar la grilla (al llegar la configuración, a veces DESPUÉS del borrador)
+      // ponía todo en 0: se conserva lo que ya estaba cargado
+      const previos = {};
+      document.querySelectorAll('#gridBilletes .denom-input').forEach(function(i) {
+        previos[i.dataset.contador + '::' + i.dataset.tipo] = { v: i.value, c: i.dataset.control || '' };
+      });
+
       const contadores = obtenerListaContadores();
       const grid = document.getElementById('gridBilletes');
       grid.innerHTML = contadores.map(function(contador) {
@@ -12306,6 +12631,15 @@ const NombresEs = (function() {
       }).join('');
 
       renderTotalesPorContador(contadores);
+
+      let habiaAlgo = false;
+      document.querySelectorAll('#gridBilletes .denom-input').forEach(function(i) {
+        const p = previos[i.dataset.contador + '::' + i.dataset.tipo];
+        if (p) { i.value = p.v; i.dataset.control = p.c; if ((parseInt(p.v, 10) || 0) > 0) habiaAlgo = true; }
+      });
+      if (habiaAlgo) calcularTotalEfectivo();
+      if (typeof ArqControl !== 'undefined') ArqControl.refrescar();
+      if (typeof ArqBorrador !== 'undefined' && ArqBorrador.pendiente) ArqBorrador.aplicar(ArqBorrador.pendiente);
     }
 
     function calcularTotalEfectivo() {
@@ -12341,6 +12675,10 @@ const NombresEs = (function() {
 
       document.getElementById('totalEfectivo').textContent = formatearMonto(total);
       calcularNetoArqueo();
+      if (typeof ArqControl !== 'undefined' && ArqControl.activo()) {
+        document.querySelectorAll('#gridBilletes .denom-item').forEach(function(item) { ArqControl.evaluar(item); });
+        ArqControl.resumen();
+      }
     }
 
     function agregarProveedor() {
@@ -13216,15 +13554,21 @@ const NombresEs = (function() {
           mostrarLoading(false);
           if (result.success) {
             mostrarToast('Arqueo guardado - Sesion: ' + result.sesionId, 'success');
-            document.querySelectorAll('.denom-input').forEach(i => i.value = 0);
-            document.getElementById('listaProveedores').innerHTML = '';
-            document.getElementById('listaGastos').innerHTML = '';
-            document.getElementById('listaIngresos').innerHTML = '';
-            calcularTotalEfectivo();
-            google.script.run
-              .withSuccessHandler(function() {})
-              .withFailureHandler(function() {})
-              .eliminarBorradorCaja('local');
+            ArqBorrador.aplicando = true;
+            try {
+              document.querySelectorAll('.denom-input').forEach(i => { i.value = 0; i.dataset.control = ''; });
+              document.getElementById('listaProveedores').innerHTML = '';
+              document.getElementById('listaGastos').innerHTML = '';
+              document.getElementById('listaIngresos').innerHTML = '';
+              if (typeof ArqControl !== 'undefined') ArqControl.refrescar();
+              calcularTotalEfectivo();
+            } finally {
+              ArqBorrador._descartarAvisos();
+              ArqBorrador.aplicando = false;
+            }
+            // Borrador vacío con versión nueva: pisa cualquier borrador viejo de otro equipo
+            ArqBorrador.vaciar();
+            if (typeof cargarHistorialCaja === 'function') { try { cargarHistorialCaja(true); } catch (e) {} }
           } else {
             mostrarToast(result.error, 'error');
           }
@@ -13288,14 +13632,27 @@ const NombresEs = (function() {
         efectivoTotal += cantidad * valor;
       });
 
-      function enviar() {
+      var controlMaquina = (typeof ArqControl !== 'undefined' && ArqControl.activo()) ? ArqControl.estado() : null;
+      var avisoControl = (controlMaquina && controlMaquina.distintos.length)
+        ? '<p style="text-align:left;margin:0 0 .75rem;padding:.5rem .7rem;border-radius:6px;background:#FFEBEE;color:#B71C1C;font-size:.85rem;">' +
+            '⚠️ Control de máquina: <strong>' + controlMaquina.distintos.length + '</strong> billete(s) para recontar (' +
+            controlMaquina.distintos.map(escapeHtml).join(', ') + ').</p>'
+        : '';
+
+      function enviar(netoDeclarado) {
+        // El neto que ingresó el usuario es el que vale para el historial; el del
+        // sistema se guarda al lado para ver la diferencia
+        if (typeof netoDeclarado === 'number' && isFinite(netoDeclarado)) {
+          datos.netoDeclarado = netoDeclarado;
+          datos.netoSistema = netoSistema;
+        }
         _ejecutarGuardarArqueo(datos);
       }
 
       if (typeof Swal !== 'undefined') {
         Swal.fire({
           title: 'Arqueo — confirmación',
-          html:
+          html: avisoControl +
             '<p style="text-align:left;margin:0 0 0.75rem;">Ingresá el <strong>neto</strong> que calculaste (efectivo − proveedores − gastos + ingresos). Si no coincide con el sistema, podrás forzar el guardado.</p>' +
             '<p style="text-align:left;font-size:0.9rem;color:var(--sv-texto-muted);">Efectivo contado (sistema): <strong>' + formatearMonto(efectivoTotal) + '</strong></p>',
           input: 'text',
@@ -13312,18 +13669,18 @@ const NombresEs = (function() {
             return;
           }
           if (Math.abs(ingresado - netoSistema) <= 0.02) {
-            enviar();
+            enviar(ingresado);
             return;
           }
           Swal.fire({
             title: 'Diferencia de neto',
-            html: 'Tu neto: <strong>' + formatearMonto(ingresado) + '</strong><br>Sistema: <strong>' + formatearMonto(netoSistema) + '</strong><br><br>¿Guardar igual?',
+            html: 'Tu neto: <strong>' + formatearMonto(ingresado) + '</strong><br>Sistema: <strong>' + formatearMonto(netoSistema) + '</strong><br><br>¿Guardar igual? Se guarda <strong>tu neto</strong> y queda registrada la diferencia.',
             icon: 'warning',
             showCancelButton: true,
             confirmButtonText: 'Sí, guardar',
             cancelButtonText: 'Revisar'
           }).then(function(r2) {
-            if (r2.isConfirmed) enviar();
+            if (r2.isConfirmed) enviar(ingresado);
           });
         });
       } else {
@@ -13784,10 +14141,19 @@ const NombresEs = (function() {
           '<td data-label="Efectivo">' + formatearMonto(s.totales.efectivo) + '</td>' +
           '<td data-label="Proveedores" style="color: var(--sv-peligro);">-' + formatearMonto(s.totales.proveedores) + '</td>' +
           '<td data-label="Gastos" style="color: var(--sv-peligro);">-' + formatearMonto(s.totales.gastos) + '</td>' +
-          '<td data-label="Neto" style="font-weight: bold;">' + formatearMonto(s.totales.neto) + '</td>' +
+          '<td data-label="Neto" style="font-weight: bold;">' + formatearMonto(s.totales.neto) + _notaNetoDeclarado(s.totales) + '</td>' +
           '<td data-label=""><button class="btn btn-outline btn-sm" onclick="verDetalleSesion(\'' + escaparJsEnAtributo(s.sesionId) + '\')">Ver</button></td>' +
         '</tr>';
       }).join('');
+    }
+
+    /** Si el neto guardado es el declarado y difiere del sistema, lo dice debajo. */
+    function _notaNetoDeclarado(tot) {
+      if (!tot || tot.netoDeclarado === null || tot.netoDeclarado === undefined) return '';
+      var dif = Number(tot.diferencia) || 0;
+      if (Math.abs(dif) < 0.5) return '';
+      return '<div style="font-size:.72rem;font-weight:normal;color:var(--sv-advertencia);">sistema ' + formatearMonto(tot.netoSistema) +
+        ' · dif. ' + (dif > 0 ? '+' : '−') + formatearMonto(Math.abs(dif)) + '</div>';
     }
 
     function verDetalleSesion(sesionId) {
@@ -13821,14 +14187,20 @@ const NombresEs = (function() {
             '<strong style="color: var(--sv-exito);">+' + formatearMonto(sesion.totales.ingresos || 0) + '</strong>' +
           '</div>' +
           '<div style="display: flex; justify-content: space-between; padding-top: 0.5rem; border-top: 1px solid var(--sv-borde);">' +
-            '<span>NETO:</span>' +
+            '<span>NETO' + ((sesion.totales.netoDeclarado !== null && sesion.totales.netoDeclarado !== undefined) ? ' (declarado)' : '') + ':</span>' +
             '<strong style="font-size: 1.25rem;">' + formatearMonto(sesion.totales.neto) + '</strong>' +
           '</div>' +
+          ((sesion.totales.netoDeclarado !== null && sesion.totales.netoDeclarado !== undefined && Math.abs(Number(sesion.totales.diferencia) || 0) >= 0.5)
+            ? '<div style="display:flex;justify-content:space-between;margin-top:.35rem;font-size:.85rem;color:var(--sv-advertencia);">' +
+                '<span>Calculado por el sistema</span><span>' + formatearMonto(sesion.totales.netoSistema) + '</span></div>' +
+              '<div style="display:flex;justify-content:space-between;font-size:.85rem;color:var(--sv-advertencia);">' +
+                '<span>Diferencia</span><span>' + ((Number(sesion.totales.diferencia) || 0) > 0 ? '+' : '−') + formatearMonto(Math.abs(Number(sesion.totales.diferencia) || 0)) + '</span></div>'
+            : '') +
         '</div>';
 
       if (sesion.registros && sesion.registros.length > 0) {
         html += '<div class="card-title" style="margin-top: 1rem;">Detalles</div>';
-        html += sesion.registros.map(function(d) {
+        html += sesion.registros.filter(function(d) { return d.tipo !== 'NETO_DECLARADO'; }).map(function(d) {
           // BUGFIX: montos negativos (proveedores/gastos) se almacenan como negativos en la hoja
           // formatearMonto(-500) producía "$-500"; ahora mostramos correctamente "-$500"
           var montoAbs = Math.abs(d.monto || 0);
@@ -20985,6 +21357,21 @@ const NombresEs = (function() {
         }
       }
 
+      // Formato de la hoja (cajas nuevas) o formato anterior (cajas viejas)
+      const esHoja = caja.formato === 'HOJA';
+      const vHoja = document.getElementById('contabHoja');
+      const vAnt = document.getElementById('contabAnterior');
+      const btnECI2 = document.getElementById('btnEditarCajaInicial');
+      if (vHoja) vHoja.style.display = esHoja ? '' : 'none';
+      if (vAnt) vAnt.style.display = esHoja ? 'none' : '';
+      if (esHoja) {
+        // La caja inicial se edita en la propia hoja
+        if (btnECI2) btnECI2.style.display = 'none';
+        if (!CajaHoja._nombresCargados) { CajaHoja._nombresCargados = true; _cdhCargarNombres(); }
+        renderCajaHoja(caja);
+        return;
+      }
+
       // Movimientos automáticos
       renderMovimientosAuto(caja.automaticos);
 
@@ -21133,16 +21520,21 @@ const NombresEs = (function() {
       }
 
       tbody.innerHTML = cajas.map(c => {
-        const dif      = (c.cajaFinal || 0) - 0; // diferencia real calculada en backend
         const estadoCl = CajaDiariaLogica.estadoClase(c.estado);
+        const r = c.resumen || {};
+        // Hoja: debería haber / retiros. Formato anterior: caja calculada / caja final
+        const esperado = c.formato === 'HOJA' ? r.esperado : r.cajaCalculada;
+        const real = c.formato === 'HOJA' ? r.retiros : (c.estado === 'CERRADA' ? r.cajaFinal : null);
+        const dif = Number(r.diferencia) || 0;
+        const difTxt = real === null || real === undefined ? '&mdash;'
+          : Math.abs(dif) < 1 ? '<span style="color:var(--sv-exito);">✓ justo</span>'
+          : '<span style="color:' + (dif < 0 ? 'var(--sv-peligro)' : 'var(--sv-info, #1565C0)') + ';font-weight:600;">' + (dif < 0 ? 'Faltan ' : 'Sobran ') + formatearMonto(Math.abs(dif)) + '</span>';
         return '<tr>' +
           '<td data-label="Fecha">' + formatearFecha(c.fecha) + '</td>' +
           '<td data-label="Estado"><span class="caja-estado-badge ' + estadoCl + '">' + CajaDiariaLogica.estadoTexto(c.estado) + '</span></td>' +
-          '<td data-label="C. Inicial" style="text-align:right;">' + formatearMonto(c.cajaInicial) + '</td>' +
-          '<td data-label="C. Final" style="text-align:right;">' + (c.estado === 'CERRADA' ? formatearMonto(c.cajaFinal) : '&mdash;') + '</td>' +
-          '<td data-label="Diferencia" style="text-align:right; color:' + (c.razonDiferencia ? 'var(--sv-advertencia)' : 'inherit') + ';">' +
-            (c.razonDiferencia ? '&#9888;' : '') + ' ' + (c.estado === 'CERRADA' ? '&mdash;' : '') +
-          '</td>' +
+          '<td data-label="Debería haber" style="text-align:right;">' + (esperado === undefined ? '&mdash;' : formatearMonto(esperado)) + '</td>' +
+          '<td data-label="Retiros" style="text-align:right;">' + (real === null || real === undefined ? '&mdash;' : formatearMonto(real)) + '</td>' +
+          '<td data-label="Diferencia" style="text-align:right;">' + difTxt + '</td>' +
           '<td data-label="Acciones" class="no-print">' +
             '<div class="btn-group">' +
               '<button class="btn btn-outline btn-sm" onclick="contabVerDetalle(' + c.id + ')">&#128065; Ver</button>' +
@@ -21161,6 +21553,15 @@ const NombresEs = (function() {
       const body = document.getElementById('modalDetalleCajaBody');
       if (!body) return;
       EstadoCajaDiaria.cajaDetalleModal = caja;
+      if (caja.formato === 'HOJA') {
+        body.innerHTML = '<div style="font-size:1.1rem;font-weight:700;margin-bottom:.5rem;">' + formatearFecha(caja.fecha) +
+          ' <span class="caja-estado-badge ' + CajaDiariaLogica.estadoClase(caja.estado) + '">' + CajaDiariaLogica.estadoTexto(caja.estado) + '</span></div>' +
+          '<div id="cdhDetalleHoja"></div>';
+        renderCajaHoja(caja, document.getElementById('cdhDetalleHoja'));
+        const btnImp = body.parentElement.querySelector('button[onclick*="imprimirCajaDiaria"]');
+        if (btnImp) btnImp.setAttribute('onclick', 'imprimirCajaDiaria(' + caja.id + ', 1)');
+        return;
+      }
 
       const r = caja.resumen;
       const a = caja.automaticos;
@@ -21261,6 +21662,421 @@ const NombresEs = (function() {
       if (btnImpMod) btnImpMod.setAttribute('onclick', 'imprimirCajaDiaria(' + caja.id + ', 1)');
     }
 
+    // ── CAJA CON EL FORMATO DE LA HOJA MANUAL ─────────────────────────────────
+    //
+    // ENTRADAS: caja inicial + cuenta corriente pagos (automático) + ventas
+    // SALIDAS : cuenta corriente fiados (automático) + transferencias + vacíos
+    //           pagados + vales + gastos + pagos internos + sueldos + piso + caja
+    //           para mañana
+    // Debería haber = entradas − salidas · Diferencia = retiros − debería haber
+    //
+    // Cada cambio se guarda solo en el servidor. Si falla (sin conexión), queda
+    // pendiente en el equipo y se reintenta: no se pierde lo cargado.
+
+    /**
+     * Lee un monto como se escribe en la hoja:
+     *   566 → 566.000 (menos de mil = miles) · 256.4 / 256,4 → 256.400
+     *   4.500 → 4.500 · 1.303.000 → 1.303.000 · 13000 → 13.000
+     * @returns {number|null|NaN} null si está vacío, NaN si no se entiende
+     */
+    function parsearMontoCaja(texto) {
+      var s = String(texto === undefined || texto === null ? '' : texto).trim().replace(/\$/g, '').replace(/\s+/g, '');
+      if (!s) return null;
+      if (!/^\d[\d.,]*$/.test(s) || /[.,]$/.test(s)) return NaN;
+      var seps = (s.match(/[.,]/g) || []).length;
+      if (seps >= 2) {
+        // 1.303.000 o 1,303,000: separadores de miles
+        if (!/^\d{1,3}([.,]\d{3})+$/.test(s)) return NaN;
+        return Number(s.replace(/[.,]/g, ''));
+      }
+      if (seps === 1) {
+        var partes = s.split(/[.,]/);
+        if (partes[1].length > 3) return NaN;
+        // Un punto o coma = miles abreviados: 256.4 → 256.400 · 4.500 → 4.500
+        return Math.round((Number(partes[0]) + Number('0.' + partes[1])) * 1000);
+      }
+      var n = Number(s);
+      return n < 1000 ? n * 1000 : n;
+    }
+
+    /** Muestra debajo del campo cómo quedó el monto ("= $566.000"). */
+    function cdhVistaMonto(input) {
+      var vista = input.parentElement && input.parentElement.querySelector('.cdh-vista');
+      if (!vista) return;
+      var v = parsearMontoCaja(input.value);
+      vista.classList.toggle('mal', v !== null && isNaN(v));
+      vista.textContent = v === null ? '' : (isNaN(v) ? 'monto no válido' : '= ' + formatearMonto(v));
+    }
+
+    var CajaHoja = {
+      editando: {},          // concepto → id de la línea en edición
+      banco: 'Santander',    // banco elegido para la próxima transferencia
+      nombres: {},           // concepto → nombres usados antes
+      CLAVE_PEND: 'sv_caja_pendientes'
+    };
+
+    var CDH_LISTAS = {
+      TRANSFERENCIA: { titulo: 'Transferencias', ph: 'Cliente' },
+      GASTO:         { titulo: 'Gastos', ph: 'Descripción' },
+      PAGO_INTERNO:  { titulo: 'Pagos internos', ph: 'Nombre' },
+      SUELDO:        { titulo: 'Sueldos', ph: 'Nombre' },
+      RETIRO:        { titulo: 'Retiros', ph: 'Quién retira' }
+    };
+    var CDH_UNICOS = {
+      VENTAS: 'Ventas', VACIOS_PAGADOS: 'Vacíos pagados', VALES_DIA: 'Vales del día',
+      VALES_ANTERIORES: 'Vales días anteriores', PISO: 'Piso'
+    };
+
+    function _cdhIndicador(texto, color) {
+      CajaHoja.indicador = { texto: texto, color: color };   // sobrevive a los re-render
+      var el = document.getElementById('cdhGuardado');
+      if (!el) return;
+      el.textContent = texto;
+      el.style.color = color || 'var(--sv-texto-muted)';
+    }
+
+    /** Campo de monto con su vista previa. */
+    function _cdhInputMonto(id, valor, alCambiar, soloLectura) {
+      if (soloLectura) return '<span class="cdh-val">' + formatearMonto(valor || 0) + '</span>';
+      return '<span style="display:inline-block;text-align:right;">' +
+        '<input type="text" inputmode="decimal" class="form-input cdh-monto" id="' + id + '" value="' + (valor ? escapeHtml(String(valor)) : '') + '" ' +
+          'placeholder="0" oninput="cdhVistaMonto(this)" onchange="' + alCambiar + '" autocomplete="off">' +
+        '<span class="cdh-vista">' + (valor ? '= ' + formatearMonto(valor) : '') + '</span></span>';
+    }
+
+    function _cdhLineas(caja, concepto) {
+      return (caja.lineas || []).filter(function(l) { return l.concepto === concepto; });
+    }
+
+    function _cdhDetalleAuto(titulo, lista, total, color) {
+      var items = (lista || []).map(function(m) {
+        var vacios = /vac[ií]o/i.test(m.obs || '');
+        return '<div class="cdh-item"><span class="cdh-nom">' + escapeHtml(m.cliente || '') + (vacios ? ' <small>(vacíos)</small>' : '') + '</span>' +
+          '<span>' + formatearMonto(m.monto) + '</span></div>';
+      }).join('');
+      return '<div class="cdh-fila" style="display:block;">' +
+        '<details><summary style="display:flex;justify-content:space-between;cursor:pointer;list-style:none;">' +
+          '<span class="cdh-etq">C. Corriente <span class="cdh-auto">automático</span></span>' +
+          '<span class="cdh-val" style="color:' + color + ';">' + formatearMonto(total) + '</span></summary>' +
+          '<div style="padding:.3rem 0 0 .5rem;">' + (items || '<div style="color:var(--sv-texto-muted);font-size:.85rem;">Sin ' + titulo + ' en el día</div>') + '</div>' +
+        '</details></div>';
+    }
+
+    function _cdhUnico(caja, concepto, soloLectura) {
+      var l = _cdhLineas(caja, concepto)[0];
+      return '<div class="cdh-fila"><span class="cdh-etq">' + CDH_UNICOS[concepto] + '</span>' +
+        _cdhInputMonto('cdh-' + concepto, l ? l.monto : 0, "cdhGuardarUnico('" + concepto + "', this)", soloLectura) + '</div>';
+    }
+
+    function _cdhLista(caja, concepto, soloLectura) {
+      var def = CDH_LISTAS[concepto];
+      var lineas = _cdhLineas(caja, concepto);
+      var subtotal = lineas.reduce(function(s, l) { return s + (Number(l.monto) || 0); }, 0);
+      var items = lineas.map(function(l) {
+        return '<div class="cdh-item' + (CajaHoja.editando[concepto] === l.id ? ' cdh-editando' : '') + '">' +
+          '<span class="cdh-nom">' + escapeHtml(l.nombre || '—') + (l.banco ? ' <small style="color:var(--sv-texto-muted);">' + escapeHtml(l.banco) + '</small>' : '') + '</span>' +
+          '<span style="font-weight:600;">' + formatearMonto(l.monto) + '</span>' +
+          (soloLectura ? '' :
+            '<button type="button" class="btn btn-outline btn-sm" aria-label="Editar" onclick="cdhEditar(\'' + concepto + '\', ' + l.id + ')">✏️</button>' +
+            '<button type="button" class="btn btn-outline btn-sm" aria-label="Quitar" style="color:var(--sv-peligro);" onclick="cdhQuitar(' + l.id + ')">✕</button>') +
+        '</div>';
+      }).join('');
+      var alta = '';
+      if (!soloLectura) {
+        var ed = CajaHoja.editando[concepto] ? lineas.filter(function(l) { return l.id === CajaHoja.editando[concepto]; })[0] : null;
+        var lista = concepto === 'TRANSFERENCIA' ? 'vrClientes' : 'cdhNombres-' + concepto;
+        alta = '<div class="cdh-alta">' +
+          '<input type="text" class="form-input cdh-alta-nom" id="cdh-nom-' + concepto + '" list="' + lista + '" placeholder="' + def.ph + '" ' +
+            'value="' + (ed ? escapeHtml(ed.nombre) : '') + '" autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();document.getElementById(\'cdh-monto-' + concepto + '\').focus();}">' +
+          '<span class="cdh-alta-monto"><input type="text" inputmode="decimal" class="form-input" style="width:100%;text-align:right;" id="cdh-monto-' + concepto + '" placeholder="Monto" ' +
+            'value="' + (ed ? escapeHtml(String(ed.monto)) : '') + '" oninput="cdhVistaMonto(this)" autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();cdhAgregar(\'' + concepto + '\');}">' +
+            '<span class="cdh-vista"></span></span>' +
+          (concepto === 'TRANSFERENCIA'
+            ? '<div class="cdh-bancos" style="flex-basis:100%;">' + ['Santander', 'Mercado Pago', 'Macro'].map(function(b) {
+                var sel = (ed ? ed.banco : CajaHoja.banco) === b;
+                return '<button type="button" class="banco-option' + (sel ? ' selected' : '') + '" onclick="cdhElegirBanco(\'' + b + '\')">' + b + '</button>';
+              }).join('') + '</div>'
+            : '') +
+          '<button type="button" class="btn btn-primary btn-sm" onclick="cdhAgregar(\'' + concepto + '\')">' + (ed ? '💾 Guardar' : '＋ Agregar') + '</button>' +
+          (ed ? '<button type="button" class="btn btn-outline btn-sm" onclick="cdhCancelarEdicion(\'' + concepto + '\')">Cancelar</button>' : '') +
+        '</div>';
+      }
+      return '<div class="cdh-lista">' +
+        '<div class="cdh-lista-cab"><span>' + def.titulo + '</span>' + (subtotal ? '<span class="cdh-subtotal">' + formatearMonto(subtotal) + '</span>' : '') + '</div>' +
+        items + alta + '</div>';
+    }
+
+    function _cdhDatalists() {
+      return Object.keys(CDH_LISTAS).filter(function(k) { return k !== 'TRANSFERENCIA'; }).map(function(k) {
+        return '<datalist id="cdhNombres-' + k + '">' + (CajaHoja.nombres[k] || []).map(function(n) {
+          return '<option value="' + escapeHtml(n) + '">';
+        }).join('') + '</datalist>';
+      }).join('');
+    }
+
+    /**
+     * Dibuja la caja con el formato de la hoja.
+     * @param {Object} caja - caja hidratada (formato HOJA)
+     * @param {HTMLElement} [destino] - por defecto, la caja actual; el detalle del historial pasa otro
+     */
+    function renderCajaHoja(caja, destino) {
+      var cont = destino || document.getElementById('contabHoja');
+      if (!cont) return;
+      var soloLectura = !!destino || caja.estado !== 'ABIERTA';
+      var r = caja.resumen || {};
+      var a = caja.automaticos || {};
+
+      // Se conserva el foco (al guardar se redibuja todo)
+      var activo = document.activeElement && document.activeElement.id && cont.contains(document.activeElement) ? document.activeElement.id : null;
+
+      var entradas =
+        '<div class="card cdh-col cdh-entradas"><h3>ENTRADAS</h3>' +
+          '<div class="cdh-fila"><span class="cdh-etq">Caja inicial</span>' +
+            _cdhInputMonto('cdh-CAJA_INICIAL', r.cajaInicial, 'cdhGuardarCajaInicial(this)', soloLectura) + '</div>' +
+          _cdhDetalleAuto('pagos', a.detallePagos, r.totalPagos, 'var(--sv-exito)') +
+          _cdhUnico(caja, 'VENTAS', soloLectura) +
+          '<div class="cdh-total"><span>Total entradas</span><span style="color:var(--sv-exito);">' + formatearMonto(r.entradas) + '</span></div>' +
+        '</div>';
+      var salidas =
+        '<div class="card cdh-col cdh-salidas"><h3>SALIDAS</h3>' +
+          _cdhDetalleAuto('fiados', a.detalleFiados, r.totalFiados, 'var(--sv-peligro)') +
+          _cdhLista(caja, 'TRANSFERENCIA', soloLectura) +
+          _cdhUnico(caja, 'VACIOS_PAGADOS', soloLectura) +
+          _cdhUnico(caja, 'VALES_DIA', soloLectura) +
+          _cdhUnico(caja, 'VALES_ANTERIORES', soloLectura) +
+          _cdhLista(caja, 'GASTO', soloLectura) +
+          _cdhLista(caja, 'PAGO_INTERNO', soloLectura) +
+          _cdhLista(caja, 'SUELDO', soloLectura) +
+          _cdhUnico(caja, 'PISO', soloLectura) +
+          '<div class="cdh-fila"><span class="cdh-etq">Caja para mañana</span>' +
+            _cdhInputMonto('cdh-CAJA_SIGUIENTE', r.cajaSiguiente, 'cdhGuardarCajaSiguiente(this)', soloLectura) + '</div>' +
+          '<div class="cdh-total"><span>Total salidas</span><span style="color:var(--sv-peligro);">' + formatearMonto(r.salidas) + '</span></div>' +
+        '</div>';
+
+      var dif = Number(r.diferencia) || 0;
+      var hayRetiros = (Number(r.retiros) || 0) > 0;
+      var difHtml = !hayRetiros
+        ? '<div class="cdh-dif" style="font-size:1rem;color:var(--sv-texto-muted);">Cargá los retiros para ver si falta o sobra</div>'
+        : Math.abs(dif) < 1
+          ? '<div class="cdh-dif justo">✓ Cierra justo</div>'
+          : '<div class="cdh-dif ' + (dif < 0 ? 'falta' : 'sobra') + '">' + (dif < 0 ? 'Faltan ' : 'Sobran ') + formatearMonto(Math.abs(dif)) + '</div>';
+
+      var cierre = '';
+      if (!soloLectura) {
+        cierre = '<div style="margin-top:1rem;border-top:2px solid var(--sv-borde);padding-top:.9rem;">' +
+          '<div class="form-group" id="cdhMotivoGrupo" style="display:' + (hayRetiros && Math.abs(dif) >= 1 ? 'block' : 'none') + ';">' +
+            '<label class="form-label" for="cdhMotivo">Motivo de la diferencia *</label>' +
+            '<textarea class="form-textarea" id="cdhMotivo" rows="2" placeholder="¿Por qué falta o sobra?"></textarea>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary" style="width:100%;" onclick="cdhCerrar()">🔒 Cerrar caja</button></div>';
+      } else if (caja.razonDiferencia) {
+        cierre = '<div style="margin-top:.5rem;font-size:.85rem;color:var(--sv-texto-secundario);font-style:italic;">Motivo: «' + escapeHtml(caja.razonDiferencia) + '»</div>';
+      }
+
+      var pend = _cdhPendientes().filter(function(p) { return p.cajaId === caja.id; }).length;
+      cont.innerHTML =
+        (soloLectura ? '' : '<div style="display:flex;justify-content:flex-end;margin-bottom:.4rem;"><span id="cdhGuardado" class="cdh-guardado" aria-live="polite"' +
+          (CajaHoja.indicador && CajaHoja.indicador.color ? ' style="color:' + CajaHoja.indicador.color + ';"' : '') + '>' +
+          escapeHtml((CajaHoja.indicador && CajaHoja.indicador.texto) || '') + '</span>' +
+          (pend ? ' <button type="button" class="btn btn-outline btn-sm" style="margin-left:.5rem;color:var(--sv-advertencia);" onclick="cdhReintentar()">⚠ ' + pend + ' sin guardar · Reintentar</button>' : '') + '</div>') +
+        '<div class="cdh-grid">' + entradas + salidas + '</div>' +
+        '<div class="card cdh-resultado">' +
+          '<div class="cdh-cuenta">' + formatearMonto(r.entradas) + ' − ' + formatearMonto(r.salidas) + '</div>' +
+          '<div style="font-size:.85rem;text-transform:uppercase;letter-spacing:.05em;color:var(--sv-texto-muted);margin-top:.2rem;">Debería haber</div>' +
+          '<div class="cdh-esperado">' + formatearMonto(r.esperado) + '</div>' +
+        '</div>' +
+        '<div class="card">' +
+          _cdhLista(caja, 'RETIRO', soloLectura) +
+          '<div class="cdh-total"><span>Total retiros</span><span>' + formatearMonto(r.retiros) + '</span></div>' +
+          difHtml + cierre +
+        '</div>' +
+        (soloLectura ? '' : _cdhDatalists());
+
+      if (activo) {
+        var el = document.getElementById(activo);
+        if (el) { try { el.focus(); var v = el.value; el.value = ''; el.value = v; } catch (e) {} }
+      }
+      if (!soloLectura) _asegurarListaClientesVR();
+    }
+
+    // ── Guardado (con pendientes si falla la conexión) ──
+
+    function _cdhPendientes() {
+      try { return JSON.parse(localStorage.getItem(CajaHoja.CLAVE_PEND) || '[]'); } catch (e) { return []; }
+    }
+    function _cdhGuardarPendientes(lista) {
+      try { localStorage.setItem(CajaHoja.CLAVE_PEND, JSON.stringify(lista)); } catch (e) {}
+    }
+
+    /** Envía una operación al servidor; si no hay conexión, queda pendiente y se reintenta. */
+    function _cdhEnviar(op, alOk) {
+      _cdhIndicador('Guardando…');
+      var fallo = function(msg, deConexion) {
+        if (deConexion) {
+          var p = _cdhPendientes(); p.push(op); _cdhGuardarPendientes(p);
+          _cdhIndicador('⚠ Sin conexión: quedó pendiente', 'var(--sv-advertencia)');
+          if (EstadoCajaDiaria.cajaActual) renderCajaHoja(EstadoCajaDiaria.cajaActual);
+        } else {
+          _cdhIndicador('No se guardó', 'var(--sv-peligro)');
+          mostrarToast(msg, 'error');
+        }
+      };
+      var corredor = google.script.run
+        .withSuccessHandler(function(r) {
+          if (!r || !r.success) { fallo((r && r.error) || 'No se pudo guardar', false); return; }
+          if (r.caja) { EstadoCajaDiaria.cajaActual = r.caja; renderCajaHoja(r.caja); }
+          _cdhIndicador('✓ Guardado', 'var(--sv-exito)');
+          if (alOk) alOk(r);
+        })
+        .withFailureHandler(function(e) { fallo((e && e.message) || String(e), true); });
+      corredor[op.fn].apply(corredor, op.args);
+    }
+
+    function cdhReintentar() {
+      var lista = _cdhPendientes();
+      if (!lista.length) return;
+      _cdhGuardarPendientes([]);
+      var siguiente = function() {
+        var op = lista.shift();
+        if (!op) { _cdhIndicador('✓ Pendientes guardados', 'var(--sv-exito)'); return; }
+        _cdhEnviar(op, siguiente);
+      };
+      siguiente();
+    }
+
+    function cdhGuardarUnico(concepto, input) {
+      var caja = EstadoCajaDiaria.cajaActual;
+      if (!caja) return;
+      var v = parsearMontoCaja(input.value);
+      if (v !== null && isNaN(v)) { mostrarToast('Ese monto no se entiende. Ej.: 566 · 256.4 · 1.303.000', 'error'); return; }
+      _cdhEnviar({ fn: 'cajaLineaGuardar', cajaId: caja.id, args: [caja.id, { concepto: concepto, monto: v || 0 }] });
+    }
+
+    function cdhGuardarCajaInicial(input) {
+      var caja = EstadoCajaDiaria.cajaActual;
+      if (!caja) return;
+      var v = parsearMontoCaja(input.value);
+      if (v !== null && isNaN(v)) { mostrarToast('Ese monto no se entiende', 'error'); return; }
+      _cdhEnviar({ fn: 'actualizarCajaInicial', cajaId: caja.id, args: [caja.id, v || 0] });
+    }
+
+    function cdhGuardarCajaSiguiente(input) {
+      var caja = EstadoCajaDiaria.cajaActual;
+      if (!caja) return;
+      var v = parsearMontoCaja(input.value);
+      if (v !== null && isNaN(v)) { mostrarToast('Ese monto no se entiende', 'error'); return; }
+      _cdhEnviar({ fn: 'actualizarCajaSiguiente', cajaId: caja.id, args: [caja.id, v || 0] });
+    }
+
+    function cdhElegirBanco(b) {
+      CajaHoja.banco = b;
+      var ed = CajaHoja.editando.TRANSFERENCIA;
+      if (ed && EstadoCajaDiaria.cajaActual) {
+        var l = _cdhLineas(EstadoCajaDiaria.cajaActual, 'TRANSFERENCIA').filter(function(x) { return x.id === ed; })[0];
+        if (l) l.banco = b;
+      }
+      document.querySelectorAll('#contabHoja .cdh-bancos .banco-option').forEach(function(btn) {
+        btn.classList.toggle('selected', btn.textContent === b);
+      });
+    }
+
+    function cdhAgregar(concepto) {
+      var caja = EstadoCajaDiaria.cajaActual;
+      if (!caja) return;
+      var nom = document.getElementById('cdh-nom-' + concepto);
+      var mon = document.getElementById('cdh-monto-' + concepto);
+      var nombre = nom ? nom.value.trim() : '';
+      var monto = parsearMontoCaja(mon ? mon.value : '');
+      if (monto === null || isNaN(monto) || monto <= 0) {
+        mostrarToast('Poné un monto válido. Ej.: 45 · 19.5 · 108000', 'error');
+        if (mon) mon.focus();
+        return;
+      }
+      if (concepto === 'TRANSFERENCIA' && !nombre) { mostrarToast('Indicá el cliente de la transferencia', 'error'); if (nom) nom.focus(); return; }
+      var linea = { concepto: concepto, nombre: nombre, monto: monto };
+      if (concepto === 'TRANSFERENCIA') linea.banco = CajaHoja.banco;
+      var editando = CajaHoja.editando[concepto];
+      if (editando) linea.id = editando;
+      _cdhEnviar({ fn: 'cajaLineaGuardar', cajaId: caja.id, args: [caja.id, linea] }, function() {
+        delete CajaHoja.editando[concepto];
+        renderCajaHoja(EstadoCajaDiaria.cajaActual);
+        var n2 = document.getElementById('cdh-nom-' + concepto);
+        if (n2) n2.focus();
+        if (concepto !== 'TRANSFERENCIA' && nombre) {
+          var lista = CajaHoja.nombres[concepto] = CajaHoja.nombres[concepto] || [];
+          if (lista.indexOf(nombre) === -1) lista.push(nombre);
+        }
+      });
+    }
+
+    function cdhEditar(concepto, id) {
+      CajaHoja.editando[concepto] = id;
+      var l = _cdhLineas(EstadoCajaDiaria.cajaActual, concepto).filter(function(x) { return x.id === id; })[0];
+      if (l && l.banco) CajaHoja.banco = l.banco;
+      renderCajaHoja(EstadoCajaDiaria.cajaActual);
+      var m = document.getElementById('cdh-monto-' + concepto);
+      if (m) { m.focus(); cdhVistaMonto(m); }
+    }
+
+    function cdhCancelarEdicion(concepto) {
+      delete CajaHoja.editando[concepto];
+      renderCajaHoja(EstadoCajaDiaria.cajaActual);
+    }
+
+    function cdhQuitar(id) {
+      var caja = EstadoCajaDiaria.cajaActual;
+      if (!caja) return;
+      var l = (caja.lineas || []).filter(function(x) { return x.id === id; })[0];
+      if (!l) return;
+      if (!confirm('¿Quitar «' + (l.nombre || l.concepto) + ' ' + formatearMonto(l.monto) + '»?' +
+                   (l.concepto === 'TRANSFERENCIA' ? '\n\nTambién se quita de Facturación (si la cargó la caja y no está facturada).' : ''))) return;
+      _cdhEnviar({ fn: 'cajaLineaEliminar', cajaId: caja.id, args: [caja.id, id] });
+    }
+
+    function cdhCerrar() {
+      var caja = EstadoCajaDiaria.cajaActual;
+      if (!caja || caja.estado !== 'ABIERTA') return;
+      if (_cdhPendientes().some(function(p) { return p.cajaId === caja.id; })) {
+        mostrarToast('Hay cambios sin guardar: tocá «Reintentar» antes de cerrar', 'warning');
+        return;
+      }
+      var r = caja.resumen || {};
+      var motivoEl = document.getElementById('cdhMotivo');
+      var motivo = motivoEl ? motivoEl.value.trim() : '';
+      if (!(r.retiros > 0) && !confirm('No hay retiros cargados. ¿Cerrar igual?')) return;
+      if (Math.abs(Number(r.diferencia) || 0) >= 1 && !motivo) {
+        document.getElementById('cdhMotivoGrupo').style.display = 'block';
+        if (motivoEl) motivoEl.focus();
+        mostrarToast((r.diferencia < 0 ? 'Faltan ' : 'Sobran ') + formatearMonto(Math.abs(r.diferencia)) + ': indicá el motivo', 'warning');
+        return;
+      }
+      mostrarLoading(true);
+      google.script.run
+        .withSuccessHandler(function(res) {
+          mostrarLoading(false);
+          if (res.success) {
+            mostrarToast('Caja cerrada', 'success');
+            EstadoCajaDiaria.cargado = false;
+            cargarContabilidad(true);
+          } else if (res.requiereRazon) {
+            document.getElementById('cdhMotivoGrupo').style.display = 'block';
+            mostrarToast(res.error, 'warning');
+          } else {
+            mostrarToast(res.error, 'error');
+          }
+        })
+        .withFailureHandler(function(e) { mostrarLoading(false); mostrarToast('Error: ' + e.message, 'error'); })
+        .cerrarCajaDiaria(caja.id, { razonDiferencia: motivo });
+    }
+
+    function _cdhCargarNombres() {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      google.script.run
+        .withSuccessHandler(function(r) { if (r && r.success) CajaHoja.nombres = r.nombres || {}; })
+        .withFailureHandler(function() {})
+        .cajaNombresUsados();
+    }
+
     // ── 5. IMPRESIÓN — PrintContext (NUNCA desde DOM ni Estado) ─────────────
 
     const CajaDiariaPrinter = {
@@ -21293,6 +22109,8 @@ const NombresEs = (function() {
             usuario:         caja.usuario,
             timestampCierre: caja.timestampCierre
           },
+          formato: caja.formato || 'ANTERIOR',
+          lineas: JSON.parse(JSON.stringify(caja.lineas || [])),
           // Movimientos (snapshots)
           automaticos: JSON.parse(JSON.stringify(caja.automaticos)),
           movManuales:  JSON.parse(JSON.stringify(caja.movManuales || [])),
@@ -21317,7 +22135,64 @@ const NombresEs = (function() {
        * @param {Object} ctx - PrintContext
        * @returns {string}
        */
+      /** Impresión con el formato de la hoja manual: SALIDAS | ENTRADAS y el detalle. */
+      buildHtmlHoja: function(ctx) {
+        const { caja, automaticos: a, lineas, resumen: r, empresa, config } = ctx;
+        const DIAS = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'];
+        const p = String(caja.fecha || '').split('-');
+        const dia = p.length === 3 ? DIAS[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] : '';
+        const suma = k => lineas.filter(l => l.concepto === k).reduce((s, l) => s + (Number(l.monto) || 0), 0);
+        const m = v => v ? formatearMonto(v) : '';
+        const fila = (a1, b1, a2, b2) => '<tr><td>' + a1 + '</td><td class="n">' + b1 + '</td><td>' + a2 + '</td><td class="n">' + b2 + '</td></tr>';
+        const salidas = [
+          ['C. Corriente', r.totalFiados], ['Transferencias', suma('TRANSFERENCIA')], ['Vacíos pagados', suma('VACIOS_PAGADOS')],
+          ['Vales del día', suma('VALES_DIA')], ['Vales días ant.', suma('VALES_ANTERIORES')], ['Gastos', suma('GASTO')],
+          ['Pagos internos', suma('PAGO_INTERNO')], ['Sueldos', suma('SUELDO')], ['Piso', suma('PISO')], ['Caja para mañana', r.cajaSiguiente]
+        ];
+        const entradas = [['C. Corriente', r.totalPagos], ['Ventas', suma('VENTAS')], ['Caja inicial', r.cajaInicial]];
+        let filas = '';
+        for (let i = 0; i < salidas.length; i++) {
+          const e = entradas[i] || ['', ''];
+          filas += fila(salidas[i][0], m(salidas[i][1]), e[0], m(e[1]));
+        }
+        const detalle = (titulo, k, conBanco) => {
+          const ls = lineas.filter(l => l.concepto === k);
+          if (!ls.length) return '';
+          return '<div class="det"><b>' + titulo + '</b>' + ls.map(l => '<div class="it"><span>' + escapeHtml(l.nombre || '') +
+            (conBanco && l.banco ? ' · ' + escapeHtml(l.banco) : '') + '</span><span>' + formatearMonto(l.monto) + '</span></div>').join('') +
+            '<div class="it tot"><span></span><span>' + formatearMonto(suma(k)) + '</span></div></div>';
+        };
+        const cc = (titulo, lista) => !lista || !lista.length ? '' :
+          '<div class="det"><b>' + titulo + '</b>' + lista.map(x => '<div class="it"><span>' + escapeHtml(x.cliente || '') +
+            (/vac[ií]o/i.test(x.obs || '') ? ' (vacíos)' : '') + '</span><span>' + formatearMonto(x.monto) + '</span></div>').join('') + '</div>';
+        const dif = Number(r.diferencia) || 0;
+        const difTxt = !(r.retiros > 0) ? '' : Math.abs(dif) < 1 ? 'CIERRA JUSTO' : (dif < 0 ? 'FALTAN ' : 'SOBRAN ') + formatearMonto(Math.abs(dif));
+        const css = '<style>.hj{width:100%;border-collapse:collapse;font-size:10.5pt}.hj th{font-size:12pt;padding:4px;border-bottom:2px solid #333}' +
+          '.hj th.s{color:#C62828}.hj th.e{color:#2E7D32}.hj td{padding:3px 6px;border-bottom:1px solid #ddd}.hj td.n{text-align:right;white-space:nowrap}' +
+          '.hj tr.t td{font-weight:800;border-top:2px solid #333}.res{text-align:center;margin:10px 0;font-size:12pt}.res b{font-size:18pt}' +
+          '.det{break-inside:avoid;margin:6px 0;font-size:9.5pt}.det .it{display:flex;justify-content:space-between;border-bottom:1px dotted #ccc}' +
+          '.det .tot{font-weight:700;border-bottom:none}.cols{columns:2;column-gap:18px}</style>';
+        return ['Original', 'COPIA', 'COPIA 2', 'COPIA 3'].slice(0, config.copies).map(function(etiqueta, idx) {
+          return '<div class="contab-copy-block" style="font-family:Arial,sans-serif;max-width:800px;margin:0 auto;padding:1.2rem;">' + css +
+            '<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #2E7D32;padding-bottom:6px;margin-bottom:8px;">' +
+              '<div><div style="font-size:16pt;font-weight:800;color:#2E7D32;">' + escapeHtml(empresa.nombre) + '</div><div style="font-size:13pt;font-weight:700;">CAJA</div></div>' +
+              '<div style="text-align:right;font-size:11pt;"><b>' + dia + '</b><br>' + formatearFecha(caja.fecha) +
+                (idx > 0 ? '<br><small>' + etiqueta + '</small>' : '') + '</div>' +
+            '</div>' +
+            '<table class="hj"><tr><th class="s" colspan="2">SALIDAS</th><th class="e" colspan="2">ENTRADAS</th></tr>' + filas +
+              '<tr class="t"><td>Total</td><td class="n">' + formatearMonto(r.salidas) + '</td><td>Total</td><td class="n">' + formatearMonto(r.entradas) + '</td></tr></table>' +
+            '<div class="res">Debería haber: <b>' + formatearMonto(r.esperado) + '</b></div>' +
+            '<div class="cols">' + detalle('Retiros', 'RETIRO') +
+              (difTxt ? '<div class="det" style="font-size:13pt;font-weight:800;color:' + (Math.abs(dif) < 1 ? '#2E7D32' : '#C62828') + ';">' + difTxt + '</div>' : '') +
+              (caja.razonDiferencia ? '<div class="det"><i>Motivo: ' + escapeHtml(caja.razonDiferencia) + '</i></div>' : '') +
+              detalle('Transferencias', 'TRANSFERENCIA', true) + detalle('Gastos', 'GASTO') + detalle('Pagos internos', 'PAGO_INTERNO') +
+              detalle('Sueldos', 'SUELDO') + cc('Cuenta corriente — Debe', a.detalleFiados) + cc('Cuenta corriente — Pagos', a.detallePagos) +
+            '</div></div>';
+        }).join('');
+      },
+
       buildHtml: function(ctx) {
+        if (ctx.formato === 'HOJA') return CajaDiariaPrinter.buildHtmlHoja(ctx);
         const { caja, automaticos: a, movManuales, resumen: r, empresa, config } = ctx;
         const fechaStr = formatearFecha(caja.fecha);
         const df = CajaDiariaLogica.formatDiferencia(r.diferencia);
@@ -21530,6 +22405,7 @@ const NombresEs = (function() {
         inputEl.removeAttribute('disabled');
         if (hintEl) hintEl.style.display = 'none';
       }
+      cdhVistaMonto(inputEl);
 
       abrirModal('modalAbrirCaja');
     }
@@ -21538,7 +22414,9 @@ const NombresEs = (function() {
     function contabSubmitAbrirCaja(e) {
       e.preventDefault();
       const fecha      = document.getElementById('abrirCajaFecha').value;
-      const cajaInicial = parseFloat(document.getElementById('abrirCajaInicial').value) || 0;
+      const ciLeida = parsearMontoCaja(document.getElementById('abrirCajaInicial').value);
+      if (ciLeida !== null && isNaN(ciLeida)) { mostrarToast('Ese monto no se entiende. Ej.: 65 · 62.5 · 65000', 'error'); return; }
+      const cajaInicial = ciLeida || 0;
 
       mostrarLoading(true);
       google.script.run

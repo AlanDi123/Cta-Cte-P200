@@ -35,15 +35,18 @@ const CajaDiariaRepository = {
       hoja.appendRow([
         'ID', 'FECHA', 'CAJA_INICIAL', 'CAJA_FINAL', 'ESTADO',
         'CAJA_SIGUIENTE', 'RAZON_REAPERTURA', 'RAZON_DIFERENCIA',
-        'USUARIO', 'TIMESTAMP_APERTURA', 'TIMESTAMP_CIERRE'
+        'USUARIO', 'TIMESTAMP_APERTURA', 'TIMESTAMP_CIERRE', 'FORMATO'
       ]);
-      hoja.getRange(1, 1, 1, 11)
+      hoja.getRange(1, 1, 1, 12)
         .setFontWeight('bold')
         .setBackground('#2E7D32')
         .setFontColor('#FFFFFF');
       hoja.setFrozenRows(1);
       // Dar formato de fecha a las columnas correspondientes
       hoja.getRange('B:B').setNumberFormat('dd/MM/yyyy');
+    } else if (hoja.getLastColumn() < 12) {
+      // Hojas anteriores: se agrega la columna FORMATO
+      hoja.getRange(1, 12).setValue('FORMATO').setFontWeight('bold').setBackground('#2E7D32').setFontColor('#FFFFFF');
     }
 
     return hoja;
@@ -86,7 +89,8 @@ const CajaDiariaRepository = {
       razonDiferencia:  String(fila[C.RAZON_DIFERENCIA] || ''),
       usuario:          String(fila[C.USUARIO] || ''),
       timestampApertura: tsAp instanceof Date ? tsAp.toISOString() : '',
-      timestampCierre:   tsCi instanceof Date ? tsCi.toISOString() : ''
+      timestampCierre:   tsCi instanceof Date ? tsCi.toISOString() : '',
+      formato:           String(fila[C.FORMATO] || '')
     };
   },
 
@@ -157,7 +161,8 @@ const CajaDiariaRepository = {
     const usuario = Session.getActiveUser().getEmail();
     const ahora = new Date();
 
-    const fila = Array(11).fill('');
+    const fila = Array(12).fill('');
+    fila[C.FORMATO]           = 'HOJA';
     fila[C.ID]                = id;
     fila[C.FECHA]             = parsearFechaLocal(datos.fecha);
     fila[C.CAJA_INICIAL]      = datos.cajaInicial || 0;
@@ -184,7 +189,8 @@ const CajaDiariaRepository = {
       razonDiferencia: '',
       usuario,
       timestampApertura: ahora.toISOString(),
-      timestampCierre: ''
+      timestampCierre: '',
+      formato: 'HOJA'
     };
   },
 
@@ -271,13 +277,18 @@ const CajaMovManualRepository = {
    * @returns {Array<Object>}
    */
   obtenerPorCaja: function(cajaId) {
+    return this.obtenerTodos().filter(m => m.cajaId === cajaId);
+  },
+
+  /** Todos los movimientos manuales (una sola lectura de la hoja). */
+  obtenerTodos: function() {
     const hoja = this.getHoja();
     const datos = hoja.getDataRange().getValues();
     const C = CONFIG.COLS_CAJA_MOV;
     if (datos.length <= 1) return [];
 
     return datos.slice(1)
-      .filter(fila => fila[C.CAJA_ID] === cajaId && fila[C.ID])
+      .filter(fila => fila[C.ID])
       .map(fila => ({
         id:          fila[C.ID],
         cajaId:      fila[C.CAJA_ID],
@@ -369,16 +380,21 @@ const CajaDiariaService = {
    * @param {string} fecha - Formato YYYY-MM-DD
    * @returns {Object}
    */
-  calcularAutomaticos: function(fecha) {
-    // Movimientos de cuenta corriente del día
-    const movsDia = MovimientosRepository.obtenerPorRango(fecha, fecha);
+  calcularAutomaticos: function(fecha, fuentes) {
+    // Movimientos de cuenta corriente del día. Con 'fuentes' (precargadas para un
+    // rango, p. ej. el historial) no se vuelve a leer la hoja por cada caja.
+    const movsDia = fuentes
+      ? fuentes.movs.filter(m => m.fecha === fecha)
+      : MovimientosRepository.obtenerPorRango(fecha, fecha);
     const detallePagos  = movsDia.filter(m => m.tipo === 'HABER');
     const detalleFiados = movsDia.filter(m => m.tipo === 'DEBE');
     const totalPagos  = detallePagos .reduce((s, m) => s + (Number(m.monto) || 0), 0);
     const totalFiados = detalleFiados.reduce((s, m) => s + (Number(m.monto) || 0), 0);
 
     // Transferencias del día (incluye Factura A y Consumidor Final)
-    const transfersDia = TransferenciasRepository.obtenerPorFecha(fecha);
+    const transfersDia = fuentes
+      ? fuentes.transfers.filter(t => t.fecha === fecha)
+      : TransferenciasRepository.obtenerPorFecha(fecha);
     const totalTransferencias = transfersDia.reduce((s, t) => s + (Number(t.monto) || 0), 0);
 
     return {
@@ -558,7 +574,34 @@ function cerrarCajaDiaria(id, datos) {
       return { success: false, error: 'La caja ya está cerrada.' };
     }
 
-    // Siempre recalcular desde fuente; incluir cajaSiguiente como egreso
+    // Formato hoja: cierra con los retiros contra lo que debería haber
+    const hidratada = CajaHojaService.hidratar(caja);
+    if (hidratada.formato === 'HOJA') {
+      const res = hidratada.resumen;
+      if (res.hayDiferencia && !String(datos.razonDiferencia || '').trim()) {
+        return {
+          success: false, requiereRazon: true, diferencia: res.diferencia, esperado: res.esperado,
+          error: (res.diferencia < 0 ? 'Faltan ' : 'Sobran ') + formatearMonto(Math.abs(res.diferencia)) + '. Indicá el motivo.'
+        };
+      }
+      const CH = CONFIG.COLS_CAJA_DIARIA;
+      CajaDiariaRepository.actualizarFila(id, {
+        [CH.CAJA_FINAL]:       res.retiros,
+        [CH.ESTADO]:           CONFIG.ESTADOS_CAJA.CERRADA,
+        [CH.RAZON_DIFERENCIA]: String(datos.razonDiferencia || '').trim(),
+        [CH.TIMESTAMP_CIERRE]: new Date(),
+        [CH.FORMATO]:          'HOJA'
+      });
+      AuditLogger.registrar({
+        modulo: 'CONTABILIDAD', operacion: 'CERRAR_CAJA', entidadId: id, entidadDesc: 'Caja fecha: ' + caja.fecha,
+        antes: { estado: 'ABIERTA' },
+        despues: { estado: 'CERRADA', esperado: res.esperado, retiros: res.retiros, diferencia: res.diferencia },
+        montoImpacto: res.retiros
+      });
+      return { success: true, resumen: res, mensaje: 'Caja cerrada correctamente.' };
+    }
+
+    // Formato anterior: siempre recalcular desde fuente; incluir cajaSiguiente como egreso
     const automaticos = CajaDiariaService.calcularAutomaticos(caja.fecha);
     const movManuales  = CajaMovManualRepository.obtenerPorCaja(id);
     const resumen      = CajaDiariaService.calcularResumen(
@@ -746,16 +789,7 @@ function obtenerCajaDiariaActiva() {
   try {
     const caja = CajaDiariaRepository.obtenerActiva();
     if (!caja) return { success: true, caja: null };
-
-    const automaticos       = CajaDiariaService.calcularAutomaticos(caja.fecha);
-    const movManuales       = CajaMovManualRepository.obtenerPorCaja(caja.id);
-    const resumen           = CajaDiariaService.calcularResumen(caja, movManuales, automaticos);
-    const cajaInicialEditable = CajaDiariaService.cajaInicialEditable();
-
-    return {
-      success: true,
-      caja: { ...caja, movManuales, automaticos, resumen, cajaInicialEditable }
-    };
+    return { success: true, caja: CajaHojaService.hidratar(caja) };
 
   } catch (error) {
     Logger.log('Error en obtenerCajaDiariaActiva: ' + error.message);
@@ -775,15 +809,7 @@ function obtenerDetalleCajaDiaria(id) {
   try {
     const caja = CajaDiariaRepository.obtenerPorId(id);
     if (!caja) return { success: false, error: 'Caja no encontrada.' };
-
-    const automaticos = CajaDiariaService.calcularAutomaticos(caja.fecha);
-    const movManuales  = CajaMovManualRepository.obtenerPorCaja(id);
-    const resumen      = CajaDiariaService.calcularResumen(caja, movManuales, automaticos);
-
-    return {
-      success: true,
-      caja: { ...caja, movManuales, automaticos, resumen }
-    };
+    return { success: true, caja: CajaHojaService.hidratar(caja) };
 
   } catch (error) {
     Logger.log('Error en obtenerDetalleCajaDiaria: ' + error.message);
@@ -801,10 +827,29 @@ function obtenerDetalleCajaDiaria(id) {
 function obtenerHistorialCajaDiaria(limite) {
   try {
     const todas = CajaDiariaRepository.obtenerTodas();
-    const ordenadas = todas.sort((a, b) => b.fecha.localeCompare(a.fecha));
-    const resultado  = (limite && limite > 0) ? ordenadas.slice(0, limite) : ordenadas;
+    const ordenadas = todas.slice().sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const lista  = (limite && limite > 0) ? ordenadas.slice(0, limite) : ordenadas;
+    if (!lista.length) return { success: true, cajas: [], total: todas.length };
 
-    return { success: true, cajas: resultado, total: todas.length };
+    // Cuenta corriente y transferencias del rango, leídas UNA vez
+    const desde = lista[lista.length - 1].fecha, hasta = lista[0].fecha;
+    const fuentes = {
+      movs: MovimientosRepository.obtenerPorRango(desde, hasta),
+      transfers: TransferenciasRepository.obtenerTodas(0).filter(t => t.fecha >= desde && t.fecha <= hasta)
+    };
+    const todasLineas = CajaLineasRepository._todas();
+    const todosManuales = CajaMovManualRepository.obtenerTodos();
+    const cajas = lista.map(function(caja) {
+      const lineas = todasLineas.filter(l => l.cajaId === caja.id);
+      const movManuales = todosManuales.filter(m => m.cajaId === caja.id);
+      const automaticos = CajaDiariaService.calcularAutomaticos(caja.fecha, fuentes);
+      const formato = CajaHojaService.esHoja(caja, lineas, movManuales) ? 'HOJA' : 'ANTERIOR';
+      const resumen = formato === 'HOJA'
+        ? CajaHojaService.resumen(caja, lineas, automaticos)
+        : CajaDiariaService.calcularResumen(caja, movManuales, automaticos);
+      return Object.assign({}, caja, { formato: formato, resumen: resumen });
+    });
+    return { success: true, cajas: cajas, total: todas.length };
 
   } catch (error) {
     Logger.log('Error en obtenerHistorialCajaDiaria: ' + error.message);
@@ -830,7 +875,7 @@ function actualizarCajaInicial(cajaId, cajaInicial) {
 
     const C = CONFIG.COLS_CAJA_DIARIA;
     CajaDiariaRepository.actualizarFila(cajaId, { [C.CAJA_INICIAL]: Number(cajaInicial) || 0 });
-    return { success: true };
+    return { success: true, caja: CajaHojaService.hidratar(CajaDiariaRepository.obtenerPorId(cajaId)) };
 
   } catch (error) {
     Logger.log('Error en actualizarCajaInicial: ' + error.message);
@@ -864,5 +909,340 @@ function obtenerDescripcionesMovManual() {
   } catch (error) {
     Logger.log('Error en obtenerDescripcionesMovManual: ' + error.message);
     return { success: false, descripciones: [], error: error.message };
+  }
+}
+
+// ============================================================================
+// 5. CAJA CON EL FORMATO DE LA HOJA MANUAL
+//
+// Igual que la hoja en papel:
+//   ENTRADAS: caja inicial + cuenta corriente (pagos, automático) + ventas
+//   SALIDAS : cuenta corriente (fiados, automático) + transferencias + vacíos
+//             pagados + vales del día + vales días anteriores + gastos + pagos
+//             internos + sueldos + piso + caja para mañana
+//   Debería haber = entradas − salidas
+//   Diferencia    = retiros − debería haber   (negativa = faltan, positiva = sobran)
+//
+// Todo se carga a mano salvo la cuenta corriente, que sale SIEMPRE de los
+// movimientos del sistema. Las transferencias cargadas acá quedan también en
+// Facturación (una sola carga, sin duplicar).
+//
+// Las cajas cerradas antes de este formato se siguen mostrando con sus números
+// de entonces (movimientos manuales DEBE/HABER y transferencias automáticas).
+// ============================================================================
+
+/** Conceptos de la hoja. unico = un solo monto por caja (se reemplaza al editar). */
+var CONCEPTOS_CAJA = {
+  VENTAS:           { seccion: 'ENTRADA', etiqueta: 'Ventas', unico: true },
+  OTRO_INGRESO:     { seccion: 'ENTRADA', etiqueta: 'Otros ingresos' },
+  TRANSFERENCIA:    { seccion: 'SALIDA',  etiqueta: 'Transferencias' },
+  VACIOS_PAGADOS:   { seccion: 'SALIDA',  etiqueta: 'Vacíos pagados', unico: true },
+  VALES_DIA:        { seccion: 'SALIDA',  etiqueta: 'Vales del día', unico: true },
+  VALES_ANTERIORES: { seccion: 'SALIDA',  etiqueta: 'Vales días anteriores', unico: true },
+  GASTO:            { seccion: 'SALIDA',  etiqueta: 'Gastos' },
+  PAGO_INTERNO:     { seccion: 'SALIDA',  etiqueta: 'Pagos internos' },
+  SUELDO:           { seccion: 'SALIDA',  etiqueta: 'Sueldos' },
+  PISO:             { seccion: 'SALIDA',  etiqueta: 'Piso', unico: true },
+  RETIRO:           { seccion: 'RETIRO',  etiqueta: 'Retiros' }
+};
+
+var BANCOS_CAJA = ['Santander', 'Mercado Pago', 'Macro'];
+
+const CajaLineasRepository = {
+  ENCABEZADOS: ['ID', 'CAJA_ID', 'SECCION', 'CONCEPTO', 'NOMBRE', 'BANCO', 'MONTO',
+                'TRANSFERENCIA_ID', 'TRANSF_PROPIA', 'USUARIO', 'TIMESTAMP'],
+
+  getHoja: function() {
+    const ss = getSpreadsheet();
+    let hoja = ss.getSheetByName(CONFIG.HOJAS.CAJA_DIARIA_LINEAS);
+    if (!hoja) {
+      hoja = ss.insertSheet(CONFIG.HOJAS.CAJA_DIARIA_LINEAS);
+      hoja.appendRow(this.ENCABEZADOS);
+      hoja.getRange(1, 1, 1, this.ENCABEZADOS.length).setFontWeight('bold').setBackground('#2E7D32').setFontColor('#FFFFFF');
+      hoja.setFrozenRows(1);
+    }
+    return hoja;
+  },
+
+  _todas: function() {
+    const hoja = this.getHoja();
+    const ultima = hoja.getLastRow();
+    if (ultima < 2) return [];
+    return hoja.getRange(2, 1, ultima - 1, this.ENCABEZADOS.length).getValues().map(function(f, i) {
+      return {
+        fila: i + 2,
+        id: Number(f[0]) || 0,
+        cajaId: Number(f[1]) || 0,
+        seccion: String(f[2] || ''),
+        concepto: String(f[3] || ''),
+        nombre: String(f[4] || ''),
+        banco: String(f[5] || ''),
+        monto: Number(f[6]) || 0,
+        transferenciaId: f[7] === '' || f[7] === null ? null : Number(f[7]),
+        transfPropia: String(f[8] || '') === 'SI'
+      };
+    }).filter(function(l) { return l.id > 0; });
+  },
+
+  obtenerPorCaja: function(cajaId) {
+    return this._todas().filter(function(l) { return l.cajaId === Number(cajaId); });
+  },
+
+  _siguienteId: function() {
+    return this._todas().reduce(function(m, l) { return Math.max(m, l.id); }, 0) + 1;
+  },
+
+  agregar: function(cajaId, l) {
+    const id = this._siguienteId();
+    this.getHoja().appendRow([id, Number(cajaId), l.seccion, l.concepto, l.nombre || '', l.banco || '', l.monto,
+      l.transferenciaId === null || l.transferenciaId === undefined ? '' : l.transferenciaId,
+      l.transfPropia ? 'SI' : '', Session.getActiveUser().getEmail(), new Date()]);
+    return id;
+  },
+
+  actualizar: function(fila, l) {
+    this.getHoja().getRange(fila, 5, 1, 5).setValues([[l.nombre || '', l.banco || '', l.monto,
+      l.transferenciaId === null || l.transferenciaId === undefined ? '' : l.transferenciaId,
+      l.transfPropia ? 'SI' : '']]);
+  },
+
+  eliminar: function(fila) {
+    this.getHoja().deleteRow(fila);
+  }
+};
+
+const CajaHojaService = {
+  /** ¿Esta caja se muestra con el formato de la hoja? */
+  esHoja: function(caja, lineas, movManuales) {
+    if (caja.formato === 'HOJA' || lineas.length > 0) return true;
+    // Caja abierta sin movimientos del formato anterior: se pasa al nuevo sin perder nada
+    return caja.estado === CONFIG.ESTADOS_CAJA.ABIERTA && movManuales.length === 0;
+  },
+
+  /**
+   * Resumen con la lógica de la hoja.
+   * @returns {Object} totales por concepto, entradas, salidas, esperado, retiros, diferencia
+   */
+  resumen: function(caja, lineas, automaticos) {
+    const porConcepto = {};
+    Object.keys(CONCEPTOS_CAJA).forEach(function(k) { porConcepto[k] = 0; });
+    lineas.forEach(function(l) { porConcepto[l.concepto] = sumaFinanciera(porConcepto[l.concepto] || 0, l.monto); });
+    const suma = function(seccion) {
+      return lineas.filter(function(l) { return l.seccion === seccion; })
+                   .reduce(function(s, l) { return sumaFinanciera(s, l.monto); }, 0);
+    };
+    const cajaInicial = Number(caja.cajaInicial) || 0;
+    const cajaSiguiente = Number(caja.cajaSiguiente) || 0;
+    const entradas = sumaFinanciera(sumaFinanciera(cajaInicial, automaticos.totalPagos), suma('ENTRADA'));
+    const salidas = sumaFinanciera(sumaFinanciera(automaticos.totalFiados, suma('SALIDA')), cajaSiguiente);
+    const esperado = restaFinanciera(entradas, salidas);
+    const retiros = suma('RETIRO');
+    const diferencia = restaFinanciera(retiros, esperado);
+    return {
+      formato: 'HOJA',
+      cajaInicial: cajaInicial,
+      cajaSiguiente: cajaSiguiente,
+      totalPagos: automaticos.totalPagos,
+      totalFiados: automaticos.totalFiados,
+      porConcepto: porConcepto,
+      entradas: entradas,
+      salidas: salidas,
+      esperado: esperado,
+      retiros: retiros,
+      diferencia: diferencia,
+      hayDiferencia: Math.abs(diferencia) >= 1
+    };
+  },
+
+  /** Caja completa para la pantalla: datos, líneas, automáticos y resumen. */
+  hidratar: function(caja) {
+    const automaticos = CajaDiariaService.calcularAutomaticos(caja.fecha);
+    const movManuales = CajaMovManualRepository.obtenerPorCaja(caja.id);
+    const lineas = CajaLineasRepository.obtenerPorCaja(caja.id);
+    if (this.esHoja(caja, lineas, movManuales)) {
+      return Object.assign({}, caja, {
+        formato: 'HOJA',
+        lineas: lineas.map(function(l) {
+          return { id: l.id, seccion: l.seccion, concepto: l.concepto, nombre: l.nombre, banco: l.banco,
+                   monto: l.monto, transferenciaId: l.transferenciaId };
+        }),
+        automaticos: automaticos,
+        resumen: this.resumen(caja, lineas, automaticos),
+        cajaInicialEditable: true
+      });
+    }
+    return Object.assign({}, caja, {
+      formato: 'ANTERIOR',
+      movManuales: movManuales,
+      automaticos: automaticos,
+      resumen: CajaDiariaService.calcularResumen(caja, movManuales, automaticos),
+      cajaInicialEditable: CajaDiariaService.cajaInicialEditable()
+    });
+  },
+
+  /** Valida y normaliza una línea que llega de la pantalla. Lanza Error con un mensaje claro. */
+  validar: function(l) {
+    const d = l || {};
+    const def = CONCEPTOS_CAJA[String(d.concepto || '')];
+    if (!def) throw new Error('Concepto desconocido.');
+    const monto = Number(d.monto);
+    if (!isFinite(monto) || monto < 0 || monto > 1e10) throw new Error('El monto no es válido.');
+    const nombre = String(d.nombre || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+    const banco = String(d.banco || '').trim();
+    if (d.concepto === 'TRANSFERENCIA') {
+      if (!nombre) throw new Error('Indicá el cliente de la transferencia.');
+      if (BANCOS_CAJA.indexOf(banco) === -1) throw new Error('Elegí el banco de la transferencia.');
+      if (!(monto > 0)) throw new Error('El importe de la transferencia debe ser mayor que cero.');
+    } else if (!def.unico && !(monto > 0) && !nombre) {
+      throw new Error('Completá el nombre o el monto.');
+    }
+    return { concepto: d.concepto, seccion: def.seccion, unico: !!def.unico,
+             nombre: d.concepto === 'TRANSFERENCIA' ? nombre.toUpperCase() : nombre,
+             banco: d.concepto === 'TRANSFERENCIA' ? banco : '', monto: Math.round(monto * 100) / 100 };
+  },
+
+  /** Busca una transferencia ya cargada con la misma fecha, cliente y monto. */
+  _transferenciaExistente: function(fecha, cliente, monto, excluirId) {
+    const clave = normalizarString(cliente);
+    return TransferenciasRepository.obtenerPorFecha(fecha).filter(function(t) {
+      return t.id !== excluirId && normalizarString(String(t.cliente || '')) === clave &&
+             Math.abs((Number(t.monto) || 0) - monto) < 0.5;
+    })[0] || null;
+  },
+
+  /**
+   * Refleja una línea de transferencia en Facturación.
+   * Devuelve { transferenciaId, transfPropia } para guardar en la línea.
+   */
+  sincronizarTransferencia: function(caja, l, anterior) {
+    // Edición de una transferencia que creó la caja: se actualiza (si no está facturada)
+    if (anterior && anterior.transferenciaId && anterior.transfPropia) {
+      const t = TransferenciasRepository.buscarPorId(anterior.transferenciaId);
+      if (t) {
+        if (t.facturada) throw new Error('Esa transferencia ya está facturada: no se puede cambiar desde la caja.');
+        TransferenciasRepository.actualizar(t.id, { cliente: l.nombre, banco: l.banco, monto: l.monto, fecha: caja.fecha });
+        return { transferenciaId: t.id, transfPropia: true };
+      }
+    }
+    // Ya estaba cargada (por ejemplo, desde Escanear): se enlaza, no se duplica
+    const existente = this._transferenciaExistente(caja.fecha, l.nombre, l.monto, null);
+    if (existente) return { transferenciaId: existente.id, transfPropia: false };
+    const r = TransferenciasRepository.agregarMultiples([{ fecha: caja.fecha, cliente: l.nombre, monto: l.monto, banco: l.banco,
+                                                          obs: 'Cargada desde Caja Diaria' }]);
+    if (r.errores && r.errores.length) throw new Error('No se pudo registrar en Facturación: ' + r.errores[0].error);
+    return { transferenciaId: r.exitosos[0].id, transfPropia: true };
+  },
+
+  /** Al borrar una línea de transferencia creada por la caja, se borra en Facturación (si no está facturada). */
+  quitarTransferencia: function(linea) {
+    if (!linea.transferenciaId || !linea.transfPropia) return;
+    const t = TransferenciasRepository.buscarPorId(linea.transferenciaId);
+    if (!t) return;
+    if (t.facturada) throw new Error('Esa transferencia ya está facturada: no se puede borrar desde la caja.');
+    TransferenciasRepository.eliminar(t.id);
+  }
+};
+
+function _cajaAbiertaOError(cajaId) {
+  const caja = CajaDiariaRepository.obtenerPorId(Number(cajaId));
+  if (!caja) throw new Error('Caja no encontrada.');
+  if (caja.estado !== CONFIG.ESTADOS_CAJA.ABIERTA) throw new Error('La caja está cerrada: reabrila para modificarla.');
+  return caja;
+}
+
+/**
+ * Guarda una línea de la caja (alta o edición). Para conceptos de un solo monto
+ * (ventas, piso, vales, vacíos pagados) reemplaza el valor; en 0 lo quita.
+ *
+ * @param {number} cajaId
+ * @param {{id?: number, concepto: string, nombre?: string, banco?: string, monto: number}} linea
+ * @returns {{success: boolean, caja?: Object, error?: string}}
+ */
+function cajaLineaGuardar(cajaId, linea) {
+  const lock = LockService.getScriptLock();
+  let tengo = false;
+  try {
+    tengo = lock.tryLock(15000);
+    if (!tengo) return { success: false, error: 'El sistema está ocupado. Probá de nuevo en unos segundos.' };
+    const caja = _cajaAbiertaOError(cajaId);
+    const l = CajaHojaService.validar(linea);
+    const lineas = CajaLineasRepository.obtenerPorCaja(caja.id);
+    let anterior = null;
+    if (linea && linea.id) {
+      anterior = lineas.filter(function(x) { return x.id === Number(linea.id); })[0] || null;
+      if (!anterior) throw new Error('Esa línea ya no existe.');
+      if (anterior.concepto !== l.concepto) throw new Error('No se puede cambiar el concepto de una línea.');
+    } else if (l.unico) {
+      anterior = lineas.filter(function(x) { return x.concepto === l.concepto; })[0] || null;
+    }
+
+    if (l.unico && !(l.monto > 0)) {
+      if (anterior) CajaLineasRepository.eliminar(anterior.fila);
+    } else {
+      let enlace = { transferenciaId: null, transfPropia: false };
+      if (l.concepto === 'TRANSFERENCIA') enlace = CajaHojaService.sincronizarTransferencia(caja, l, anterior);
+      const datos = Object.assign({}, l, enlace);
+      if (anterior) CajaLineasRepository.actualizar(anterior.fila, datos);
+      else CajaLineasRepository.agregar(caja.id, datos);
+    }
+    if (caja.formato !== 'HOJA') {
+      CajaDiariaRepository.actualizarFila(caja.id, { [CONFIG.COLS_CAJA_DIARIA.FORMATO]: 'HOJA' });
+    }
+    SpreadsheetApp.flush();
+    return { success: true, caja: CajaHojaService.hidratar(CajaDiariaRepository.obtenerPorId(caja.id)) };
+  } catch (error) {
+    return { success: false, error: error.message };
+  } finally {
+    if (tengo) lock.releaseLock();
+  }
+}
+
+/** Quita una línea de la caja (y su transferencia en Facturación, si la creó la caja y no está facturada). */
+function cajaLineaEliminar(cajaId, lineaId) {
+  const lock = LockService.getScriptLock();
+  let tengo = false;
+  try {
+    tengo = lock.tryLock(15000);
+    if (!tengo) return { success: false, error: 'El sistema está ocupado. Probá de nuevo en unos segundos.' };
+    const caja = _cajaAbiertaOError(cajaId);
+    const linea = CajaLineasRepository.obtenerPorCaja(caja.id).filter(function(x) { return x.id === Number(lineaId); })[0];
+    if (!linea) throw new Error('Esa línea ya no existe.');
+    if (linea.concepto === 'TRANSFERENCIA') CajaHojaService.quitarTransferencia(linea);
+    CajaLineasRepository.eliminar(linea.fila);
+    SpreadsheetApp.flush();
+    return { success: true, caja: CajaHojaService.hidratar(CajaDiariaRepository.obtenerPorId(caja.id)) };
+  } catch (error) {
+    return { success: false, error: error.message };
+  } finally {
+    if (tengo) lock.releaseLock();
+  }
+}
+
+/** Caja para mañana (sale de la caja hoy y es la caja inicial del día siguiente). */
+function actualizarCajaSiguiente(cajaId, monto) {
+  try {
+    const caja = _cajaAbiertaOError(cajaId);
+    const m = Number(monto);
+    if (!isFinite(m) || m < 0) return { success: false, error: 'El monto no es válido.' };
+    CajaDiariaRepository.actualizarFila(caja.id, { [CONFIG.COLS_CAJA_DIARIA.CAJA_SIGUIENTE]: Math.round(m * 100) / 100 });
+    return { success: true, caja: CajaHojaService.hidratar(CajaDiariaRepository.obtenerPorId(caja.id)) };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+}
+
+/** Nombres usados antes por concepto (para sugerir: sueldos, pagos internos, retiros, gastos). */
+function cajaNombresUsados() {
+  try {
+    const porConcepto = {};
+    CajaLineasRepository._todas().forEach(function(l) {
+      if (!l.nombre || l.concepto === 'TRANSFERENCIA') return;
+      (porConcepto[l.concepto] = porConcepto[l.concepto] || {})[l.nombre] = true;
+    });
+    const res = {};
+    Object.keys(porConcepto).forEach(function(k) { res[k] = Object.keys(porConcepto[k]).sort(); });
+    return { success: true, nombres: res };
+  } catch (error) {
+    return { success: false, nombres: {}, error: error.message };
   }
 }

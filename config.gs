@@ -23,7 +23,8 @@ var CONFIG = {
     ALQUILERES_CONFIG: 'ALQUILERES_CONFIG',
     // Contabilidad - Caja Diaria
     CAJA_DIARIA: 'CAJA_DIARIA',
-    CAJA_MOV_MANUAL: 'CAJA_MOV_MANUAL'
+    CAJA_MOV_MANUAL: 'CAJA_MOV_MANUAL',
+    CAJA_DIARIA_LINEAS: 'CAJA_DIARIA_LINEAS'
   },
 
   // Configuracion base para los nuevos modulos logisticos
@@ -101,7 +102,8 @@ var CONFIG = {
     RAZON_DIFERENCIA: 7,  // H: String (motivo de diferencia al cerrar)
     USUARIO: 8,           // I: Email del usuario que opera
     TIMESTAMP_APERTURA: 9,  // J: DateTime
-    TIMESTAMP_CIERRE: 10    // K: DateTime
+    TIMESTAMP_CIERRE: 10,   // K: DateTime
+    FORMATO: 11             // L: 'HOJA' = caja con el formato de la hoja manual (líneas)
   },
 
   // Indices de columnas para CAJA_MOV_MANUAL (0-based)

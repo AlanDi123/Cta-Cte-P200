@@ -475,6 +475,117 @@ cantidad y observación.
 
 ---
 
+## 7-sexies. Arqueo de efectivo: lo cargado se perdía
+
+El usuario reportó que al agregar o eliminar líneas, o al salir y volver, a veces se perdía todo o la
+mitad de lo cargado. Se reprodujo en Chromium con la pantalla real: **6 de 10 comprobaciones
+fallaban**.
+
+### Causas
+
+1. **Agregar o borrar filas no se guardaba.** El guardado automático solo escuchaba el teclado:
+   agregar una fila, borrarla o cargar un proveedor desde el remito no disparaba nada.
+2. **La versión vieja pisaba a la nueva.** Se guardaba 2,5 s después del último cambio y, al
+   **volver al módulo**, se cargaba la nube encima de la pantalla. Si uno salía antes de esos
+   2,5 s, al volver aparecía la versión anterior: lo último se perdía.
+3. **Se descartaban filas.** Al restaurar, se tiraban las filas que todavía no tenían monto.
+4. **Límite de ~8,5 KB.** Un remito con muchos productos superaba el límite de la nube y el
+   guardado fallaba **en silencio**.
+5. **El neto declarado no se guardaba.** Cuando el neto ingresado difería del calculado y se
+   elegía «Sí, guardar», se guardaba el del sistema y el del usuario se descartaba.
+
+### Lo que se cambió
+
+- **Borrador con versión** (`ArqBorrador`):
+  - Cada cambio real se guarda **al instante** en el equipo y en menos de 1 s en la nube; al salir
+    del módulo o cerrar la pestaña se sube en el acto.
+  - Solo se aplica una versión **más nueva** que la que está en pantalla, y el servidor tampoco
+    acepta una más vieja.
+  - Perder el foco sin cambiar nada no crea una versión nueva; si no, un equipo que solo miró le
+    ganaría a otro que sí editó.
+- **Nube por partes** (`guardarBorradorArqueo`): admite hasta ~240 KB y nunca entrega un borrador
+  incompleto.
+- **La grilla de billetes conserva lo cargado** cuando se redibuja.
+- **Neto declarado:** se guarda como `NETO_DECLARADO` y es el que muestran el historial y el
+  resumen, junto con el del sistema y la diferencia.
+- **Control de máquina contadora:** una segunda pasada opcional por denominación. Si no coincide
+  con la primera, el casillero se marca para recontar y se avisa al guardar. Incluye consejos
+  para la máquina: billetes pegados o gastados, series mezcladas y limpieza de sensores.
+
+### Verificación
+
+| Prueba | Resultado |
+|---|---|
+| Arqueo de punta a punta, código anterior | 6 fallas |
+| Arqueo de punta a punta, código nuevo | **24/24**, en 11 escenarios |
+| Servidor de caja | 18/18, con pruebas de mutación |
+| Módulos de la PC distintos del arqueo | estilos calculados idénticos |
+| Teléfonos | sin desbordes |
+
+Los escenarios del arqueo cubren salir y volver, cerrar la pestaña, un remito grande, la
+configuración que llega tarde, dos equipos y una subida vieja demorada.
+
+**Facturación ARCA con el banco:** se investigó y se descartó por decisión del usuario. Santander
+y Macro no tienen una conexión oficial utilizable. Mercado Pago tiene API, pero no está claro que
+informe el CUIT de quien transfiere.
+
+## 7-septies. Caja Diaria: igual a la hoja de papel
+
+La caja se hacía en papel (hojas del miércoles 29/7/26) y la pantalla no se le parecía. Mezclaba
+automáticos con movimientos genéricos DEBE/HABER, sumaba **todas** las transferencias del sistema
+y cerraba con un «conteo físico». Ahora la pantalla es la hoja.
+
+### Cómo funciona
+
+- **Dos columnas como en papel:**
+  - ENTRADAS: caja inicial, cuenta corriente (pagos) y ventas.
+  - SALIDAS: cuenta corriente (fiados), transferencias, vacíos pagados, vales del día y de días
+    anteriores, gastos, pagos internos, sueldos, piso y caja para mañana.
+  - En el celular quedan una debajo de la otra.
+- **Solo la cuenta corriente es automática.** Sale de los movimientos del día y se despliega cliente
+  por cliente, con la marca «(vacíos)» si la observación lo dice. Lo demás se carga a mano.
+- **Resultado:** *Debería haber* = entradas − salidas. *Diferencia* = retiros − debería haber,
+  mostrada como **Faltan** (rojo), **Sobran** o **Cierra justo**. Con diferencia, el cierre pide
+  el motivo.
+- **Montos como se escriben en la hoja:**
+  - Menos de mil se toma en miles: `566` → $566.000.
+  - Un punto o una coma son miles abreviados: `256.4` o `256,4` → $256.400; `4.500` → $4.500.
+  - Con dos separadores o más, se lee tal cual: `1.303.000`, `13000`.
+  - Debajo de cada campo se ve el resultado («= $566.000»), y un monto que no se entiende se avisa
+    y no se guarda.
+- **Transferencias → Facturación:**
+  - Al cargarla en la caja se crea también en Facturación, salvo que ya exista una igual (misma
+    fecha, mismo cliente sin importar tildes, mismo monto ±0,5): en ese caso solo se enlaza.
+  - Editar o quitar la línea actualiza o quita **solo la que creó la caja**, y se bloquea si ya está
+    facturada.
+- **Guardado:**
+  - Cada cambio se guarda solo en el servidor (hoja nueva `CAJA_DIARIA_LINEAS`), con el indicador
+    «✓ Guardado».
+  - Sin conexión, el cambio queda pendiente en el equipo con un botón «Reintentar», y no se deja
+    cerrar la caja con pendientes.
+- **Cajas viejas:** las cerradas con el formato anterior se siguen viendo como antes; la columna
+  nueva `FORMATO` las distingue. La caja abierta sin movimientos manuales pasa sola al formato
+  hoja.
+- **Historial e impresión:** el historial muestra *debería haber*, retiros y faltan/sobran, y el
+  detalle muestra la hoja completa. La impresión sale como la hoja: SALIDAS | ENTRADAS, con el
+  día de la semana y el detalle de cada lista.
+
+### Verificación
+
+| Prueba | Resultado |
+|---|---|
+| Servidor con la caja real del 29/7/26 | **33/33**: entradas 3.031.500, salidas 2.262.500, debería haber 769.000, faltan 19.000 |
+| Pruebas de mutación sobre `contabilidad.gs` | 14/14 detectadas |
+| Lector de montos | 27/27 |
+| Pantalla de punta a punta (PC / celular) | **26/26 · 27/27**: la hoja tipeada como en papel, recargar, editar y quitar, monto inválido, sin conexión y reintento, cierre con motivo, historial, detalle e impresión |
+| Módulos de la PC distintos de Caja Diaria | estilos calculados idénticos (17 de 18) |
+| Teléfonos y tableta | sin desbordes |
+
+La prueba de punta a punta encontró un defecto que ya está corregido: después de «＋ Agregar» la
+pantalla se redibujaba y borraba el «✓ Guardado», así que no se veía la confirmación.
+
+---
+
 ## 8. Cómo se verificó
 
 Apps Script no se ejecuta en el contenedor de desarrollo, así que la comprobación fue en capas:
@@ -501,3 +612,12 @@ Apps Script no se ejecuta en el contenedor de desarrollo, así que la comprobaci
 10. **PINes:** cambiar el de Facturación desde Configuración → Seguridad y verificar que el viejo
     ya no entra.
 11. **Vacíos:** cargar un ingreso y un egreso del mismo proveedor y tipo, y revisar el saldo.
+12. **Arqueo:** cargar billetes, un remito y gastos; salir y volver al módulo, recargar la página y
+    abrirlo desde otro equipo. Todo tiene que seguir ahí.
+13. **Arqueo:** guardar con un neto distinto y ver en el historial el neto declarado y la diferencia.
+14. **Caja Diaria:** cargar un día completo desde la hoja (por ejemplo, `566` y `256.4`) y comparar el
+    *debería haber* con el papel.
+15. **Caja Diaria:** cargar una transferencia y verla en Facturación una sola vez; editarla y
+    quitarla desde la caja.
+16. **Caja Diaria:** cerrar con diferencia, comprobar el motivo y que la «caja para mañana» sea la
+    caja inicial del día siguiente.
