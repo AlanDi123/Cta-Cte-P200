@@ -586,6 +586,84 @@ pantalla se redibujaba y borraba el «✓ Guardado», así que no se veía la co
 
 ---
 
+## 7-octies. Productos, medios bultos y el orden del Dashboard
+
+### Dashboard: el mes nuevo quedaba abajo
+
+- **Causa:** la clave de orden (`data-order`) estaba en la **fila**. DataTables solo la lee en la
+  **celda**, así que ignoraba la clave y ordenaba el texto «dd/mm/aaaa»:
+  - «31/12» > «30/12» > «02/01» > «01/01»;
+  - el mes anterior quedaba arriba y el nuevo cerca del final hasta que pasaban los días.
+- **Arreglo:** la clave `aaaa-mm-dd_ID` va en la celda de la fecha. Una fecha «d/m/aaaa» sin ceros
+  también se normaliza, y lo que está «guardando…» va arriba de su día.
+- **Comprobación:** con las librerías reales, la prueba vuelve a fallar si la clave se mueve otra
+  vez a la fila (sale `C102, C103, C101, C105…`, el defecto que se veía).
+
+### Facturar medios bultos (0,5)
+
+- **Cantidades que se aceptan:**
+  - Se escribe `1,5`, `1.5`, `½`, `1½`, `1 1/2` o `medio`, con hasta dos decimales.
+  - El botón **+½** suma medio bulto.
+  - Esto vale en Factura A (catálogo y selector rápido), en ARCA y en la asignación clásica.
+- **Defecto en el servidor que ya está corregido:**
+  - Al emitir el CAE se descontaba el stock con `parseInt(0,5) || 1`, así que **medio bulto
+    descontaba uno entero**. Ahora se usa el número tal cual.
+  - El stock se redondea a milésimas para que no aparezcan restos como `0,19999…`.
+
+### Agotados fuera de la factura, visibles en Productos
+
+- En Factura A, ARCA y el selector rápido **no se ofrecen** los productos con stock 0. Un aviso
+  dice cuántos se ocultaron («2 sin stock ocultos · se reponen en Productos»).
+- Si un producto llega a 0 por lo que ya se cargó en la factura en curso, su fila queda deshabilitada
+  pero sigue a la vista.
+- En **Productos** se ven todos, con la marca **SIN STOCK**.
+
+### Módulo Productos
+
+- **Lista:**
+  - Búsqueda, orden (nombre, stock o precio) y filtros con conteo: Todos, Con stock, Agotados,
+    Stock bajo (≤ 3) e Inactivos.
+  - Precio con centavos solo cuando los tiene.
+- **Stock rápido:**
+  - **−** y **+** cambian el número al instante; varios toques seguidos se mandan juntos en un solo
+    ajuste.
+  - **±** abre el ajuste con cantidad: *Llegó mercadería*, *Quitar*, *Dejar en* o *Ilimitado*, con
+    vista previa «antes → después». Admite medios.
+  - En el servidor el ajuste se hace con candado y lectura fresca, y nunca deja stock negativo.
+- **Activo/Inactivo:** se cambia con un toque. El producto inactivo no se ofrece al facturar.
+- **Alta y edición:**
+  - El precio se escribe como se dice: `15.000`, `15.000,50` o `15000`, y se ve «= $15.000».
+  - El stock admite decimales, o se marca *ilimitado*.
+  - Un nombre repetido se avisa al escribirlo y se rechaza en el servidor, sin importar mayúsculas
+    ni tildes.
+  - El botón *Guardar y cargar otro* deja el formulario listo para el siguiente producto.
+- **Carga masiva (`guardarProductosLote`):**
+  - *Agregar o actualizar:* `Nombre ; Precio ; Stock`, o columnas pegadas desde Excel. Si el nombre
+    existe, se actualizan su precio y su stock; si no, se crea.
+  - *Reponer stock:* `Nombre ; Cantidad`, que se suma a lo que hay.
+  - Antes de guardar se ve línea por línea qué pasa (Nuevo, Actualiza, Repone o Error, con el
+    motivo). Las líneas con error no se guardan.
+  - Todo se escribe de una vez, con candado.
+- **Defectos de la carga masiva vieja, ya corregidos:**
+  - `15.000` se guardaba como **$15**.
+  - Stock `0` se convertía en **ilimitado**.
+  - Un ID guardado como texto hacía que editar o borrar no encontrara el producto.
+- **Exportar:** CSV `NOMBRE;PRECIO;STOCK;ACTIVO`. Se puede volver a importar tal cual, y sale
+  todo «sin cambios».
+
+### Verificación
+
+| Prueba | Resultado |
+|---|---|
+| Servidor de productos (`facturacion.gs` real, hoja simulada) | **29/29**: ajustes, carga masiva, duplicados, IDs como texto, medios y `0,3 − 0,1 = 0,2` exacto. La prueba de mutación del redondeo se detecta. |
+| Lectura de cantidades y precios | 28/28 |
+| Pantalla de punta a punta (PC / celular) | **51/51 · 53/53**: filtros, +/− agrupados, ajuste con ½, alta y edición, carga masiva, reposición, exportar y reimportar, Factura A sin agotados y con medios, orden del Dashboard |
+| Módulos de la PC distintos de Productos | estilos calculados idénticos (17 de 18) |
+| Teléfonos y tableta | sin desbordes |
+| Pruebas anteriores | todas pasan. En la de vacíos se agregó una espera: la SweetAlert se cerraba con animación y tapaba el botón, un problema de tiempos de la prueba y no del sistema. |
+
+---
+
 ## 8. Cómo se verificó
 
 Apps Script no se ejecuta en el contenedor de desarrollo, así que la comprobación fue en capas:
@@ -621,3 +699,10 @@ Apps Script no se ejecuta en el contenedor de desarrollo, así que la comprobaci
     quitarla desde la caja.
 16. **Caja Diaria:** cerrar con diferencia, comprobar el motivo y que la «caja para mañana» sea la
     caja inicial del día siguiente.
+17. **Dashboard:** el primer día del mes siguiente, ver que los movimientos del día nuevo salen
+    arriba de todo.
+18. **Factura A:** facturar 1,5 bultos de un producto con stock y comprobar en Productos que se
+    descontaron 1,5 (no 1 ni 2).
+19. **Factura A:** con un producto en 0, ver que no aparece para elegir pero sí en Productos.
+20. **Productos:** pegar desde Excel una lista con precios como `15.000` y revisar la vista previa
+    antes de guardar.
