@@ -946,7 +946,9 @@ var CONCEPTOS_CAJA = {
   RETIRO:           { seccion: 'RETIRO',  etiqueta: 'Retiros' }
 };
 
-var BANCOS_CAJA = ['Santander', 'Mercado Pago', 'Macro'];
+// «OTROS PUESTOS»: transferencia que entra a la caja pero NO va a Facturación (es de otro puesto).
+var BANCO_OTROS_PUESTOS = 'OTROS PUESTOS';
+var BANCOS_CAJA = ['Santander', 'Mercado Pago', 'Macro', BANCO_OTROS_PUESTOS];
 
 const CajaLineasRepository = {
   ENCABEZADOS: ['ID', 'CAJA_ID', 'SECCION', 'CONCEPTO', 'NOMBRE', 'BANCO', 'MONTO',
@@ -1113,8 +1115,15 @@ const CajaHojaService = {
   /**
    * Refleja una línea de transferencia en Facturación.
    * Devuelve { transferenciaId, transfPropia } para guardar en la línea.
+   * Con banco «OTROS PUESTOS» no se crea nada en Facturación.
    */
   sincronizarTransferencia: function(caja, l, anterior) {
+    // OTROS PUESTOS: solo vive en la caja. Si antes estaba en Facturación por esta línea, se quita de allí
+    // (si la creó la caja y no está facturada); si era una que ya existía, solo se desenlaza.
+    if (l.banco === BANCO_OTROS_PUESTOS) {
+      if (anterior && anterior.transferenciaId) this.quitarTransferencia(anterior);
+      return { transferenciaId: null, transfPropia: false };
+    }
     // Edición de una transferencia que creó la caja: se actualiza (si no está facturada)
     if (anterior && anterior.transferenciaId && anterior.transfPropia) {
       const t = TransferenciasRepository.buscarPorId(anterior.transferenciaId);

@@ -22182,9 +22182,11 @@ const NombresEs = (function() {
             'value="' + (ed ? escapeHtml(String(ed.monto)) : '') + '" oninput="cdhVistaMonto(this)" autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();cdhAgregar(\'' + concepto + '\');}">' +
             '<span class="cdh-vista"></span></span>' +
           (concepto === 'TRANSFERENCIA'
-            ? '<div class="cdh-bancos" style="flex-basis:100%;">' + ['Santander', 'Mercado Pago', 'Macro'].map(function(b) {
+            ? '<div class="cdh-bancos" style="flex-basis:100%;">' + ['Santander', 'Mercado Pago', 'Macro', 'OTROS PUESTOS'].map(function(b) {
                 var sel = (ed ? ed.banco : CajaHoja.banco) === b;
-                return '<button type="button" class="banco-option' + (sel ? ' selected' : '') + '" onclick="cdhElegirBanco(\'' + b + '\')">' + b + '</button>';
+                // Enter sobre el banco ya elegido = guardar la línea (Enter la elige, otro Enter la guarda)
+                return '<button type="button" class="banco-option' + (sel ? ' selected' : '') + '" onclick="cdhElegirBanco(\'' + b + '\')" ' +
+                  'onkeydown="if(event.key===\'Enter\'&&this.classList.contains(\'selected\')){event.preventDefault();cdhAgregar(\'TRANSFERENCIA\');}">' + b + '</button>';
               }).join('') + '</div>'
             : '') +
           '<button type="button" class="btn btn-primary btn-sm" onclick="cdhAgregar(\'' + concepto + '\')">' + (ed ? '💾 Guardar' : '＋ Agregar') + '</button>' +
