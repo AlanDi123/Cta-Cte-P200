@@ -664,6 +664,26 @@ pantalla se redibujaba y borraba el «✓ Guardado», así que no se veía la co
 
 ---
 
+## 7-nonies. Caja Diaria: «OTROS PUESTOS» y guardar con Enter-Enter
+
+- **OTROS PUESTOS:** es una opción más junto a Santander, Mercado Pago y Macro en las transferencias de
+  la Caja Diaria.
+  - La línea queda en la caja y suma en sus totales, pero **no se crea en Facturación y transferencias**.
+  - Si una línea se pasa de un banco a OTROS PUESTOS, se quita de Facturación, siempre que la haya creado
+    la caja y no esté facturada. Si ya está facturada, se avisa y no se cambia.
+  - Si se pasa de OTROS PUESTOS a un banco, se crea en Facturación como cualquier otra.
+  - Quitar la línea no toca nada en Facturación.
+- **Enter-Enter:** con el teclado, el primer Enter sobre un banco lo elige y un segundo Enter sobre el
+  banco ya elegido guarda la línea. Con el mouse, dos clics **no** guardan, para evitar guardados por error.
+  Si faltan el cliente o el monto, avisa y no guarda.
+
+| Prueba | Resultado |
+|---|---|
+| Servidor (`contabilidad.gs` real, hojas simuladas) | **11/11**. Si se quita la omisión de OTROS PUESTOS, 4 pruebas fallan. |
+| Pantalla de punta a punta (PC / celular) | **18/18 · 18/18** |
+
+---
+
 ## 8. Cómo se verificó
 
 Apps Script no se ejecuta en el contenedor de desarrollo, así que la comprobación fue en capas:
@@ -706,3 +726,7 @@ Apps Script no se ejecuta en el contenedor de desarrollo, así que la comprobaci
 19. **Factura A:** con un producto en 0, ver que no aparece para elegir pero sí en Productos.
 20. **Productos:** pegar desde Excel una lista con precios como `15.000` y revisar la vista previa
     antes de guardar.
+21. **Caja Diaria:** cargar una transferencia con OTROS PUESTOS y comprobar que no aparece en
+    Facturación y transferencias, pero sí suma en la caja.
+22. **Caja Diaria:** cargar cliente y monto, ir al banco con Tab, Enter para elegirlo y Enter de nuevo
+    para guardar.
