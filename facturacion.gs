@@ -45,6 +45,12 @@ var CONFIG_FACTURACION = {
 // REPOSITORIO DE TRANSFERENCIAS
 // ============================================================================
 
+/** Factura A para Responsable Inscripto y Monotributo; B para el resto. */
+function _tipoFacturaPorCondicion(condicion) {
+  const c = String(condicion || '').toUpperCase().trim();
+  return (c === 'RI' || c === 'M' || c.indexOf('RESPONSABLE') >= 0 || c.indexOf('MONOTRIBUT') >= 0) ? 'A' : 'B';
+}
+
 const TransferenciasRepository = {
   /**
    * Obtiene o crea la hoja de transferencias
@@ -206,10 +212,7 @@ const TransferenciasRepository = {
       condicionFiscalParaFactura = datos.condicion;
     }
 
-    const condUpper = String(condicionFiscalParaFactura || '').toUpperCase();
-    const tipoFactura = (condicionFiscalParaFactura === 'RI' ||
-                         condUpper.indexOf('RESPONSABLE') >= 0 ||
-                         condUpper.indexOf('MONOTRIBUT') >= 0) ? 'A' : 'B';
+    const tipoFactura = _tipoFacturaPorCondicion(condicionFiscalParaFactura);
 
     // TRAZABILIDAD PARA CLIENTES NO REGISTRADOS:
     // Guardar nombre original y CUIT opcional en observaciones (formato estructurado)
@@ -294,8 +297,7 @@ const TransferenciasRepository = {
           }
         }
 
-        const tipoFactura = (condicion === 'Responsable Inscripto' || condicion === 'RI' ||
-          condicion === 'Monotributista' || condicion === 'Monotributo') ? 'A' : 'B';
+        const tipoFactura = _tipoFacturaPorCondicion(condicion);
 
         let obs = t.obs || '';
         if (!clienteRegistrado) {
@@ -386,6 +388,11 @@ const TransferenciasRepository = {
         }
         if (datos.cliente !== undefined) {
           hoja.getRange(fila, CONFIG_FACTURACION.COLS_TRANSFERENCIAS.CLIENTE + 1).setValue((datos.cliente || '').toUpperCase());
+          // Otro cliente = puede corresponder otro tipo de factura (antes quedaba el del cliente anterior)
+          if (normalizarString(datos.cliente) !== normalizarString(filas[i][CONFIG_FACTURACION.COLS_TRANSFERENCIAS.CLIENTE])) {
+            const nuevoCliente = ClientesRepository.buscarPorNombre(datos.cliente);
+            this.fijarCondicion(id, (nuevoCliente && nuevoCliente.condicionFiscal) || 'Consumidor Final');
+          }
         }
         if (datos.monto !== undefined) {
           hoja.getRange(fila, CONFIG_FACTURACION.COLS_TRANSFERENCIAS.MONTO + 1).setValue(datos.monto);
@@ -401,6 +408,21 @@ const TransferenciasRepository = {
       }
     }
     throw new Error('Transferencia no encontrada: ' + id);
+  },
+
+  /** Cambia la condición fiscal de una transferencia y, con ella, su tipo de factura. */
+  fijarCondicion: function(id, condicion) {
+    const hoja = this.getHoja();
+    const C = CONFIG_FACTURACION.COLS_TRANSFERENCIAS;
+    const filas = hoja.getDataRange().getValues();
+    for (let i = 1; i < filas.length; i++) {
+      if (filas[i][C.ID] === id) {
+        hoja.getRange(i + 1, C.CONDICION + 1).setValue(condicion);
+        hoja.getRange(i + 1, C.TIPO_FACTURA + 1).setValue(_tipoFacturaPorCondicion(condicion));
+        return true;
+      }
+    }
+    return false;
   },
 
   /**
