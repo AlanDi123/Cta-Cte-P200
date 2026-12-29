@@ -3680,7 +3680,7 @@
           <div class="toolbar-responsive" style="display: flex; gap: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; align-items: stretch;">
             <input type="text" class="form-input" id="filtroClientes" placeholder="Filtrar por nombre..." style="flex: 1; min-width: 0;" oninput="filtrarClientesDebounce()">
             <button class="btn btn-primary" onclick="abrirModalNuevoCliente()">+ Nuevo Cliente</button>
-            <button type="button" class="btn btn-outline no-print" onclick="abrirVistaImpresion('contenedor-tabla-clientes', 'Estado de Cuenta - Clientes')" title="Imprimir">
+            <button type="button" class="btn btn-outline no-print" onclick="abrirVistaImpresion('contenedor-tabla-clientes', 'Estado de Cuenta - Clientes', true)" title="Imprimir">
               &#128424;&#65039; Imprimir Saldos
             </button>
           </div>
@@ -6735,6 +6735,16 @@
       return _armarFecha(dia, mes, String(d.getFullYear()));
     }
 
+    /** Fecha con nombre y números: «Martes 29 de diciembre de 2026 (29/12/2026)». */
+    function formatearFechaCompleta(fecha) {
+      const iso = String(fecha || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!iso) return formatearFecha(fecha);
+      const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+      const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+      const d = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+      return DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()] + ' de ' + d.getFullYear() + ' (' + formatearFecha(fecha) + ')';
+    }
+
     /** Ordena dia, mes y anio segun el formato elegido en Configuracion. */
     function _armarFecha(dia, mes, anio) {
       switch (SvFormato.fecha) {
@@ -7074,7 +7084,7 @@
       document.getElementById('vrFecha').value = hoy;
       document.getElementById('fechaHojaRuta').value = hoy;
       document.getElementById('fechaSaldos').value = hoy;
-      document.getElementById('fechaImpresion').textContent = 'Fecha: ' + formatearFecha(hoy);
+      document.getElementById('fechaImpresion').textContent = 'Fecha: ' + formatearFechaCompleta(hoy);
 
       cargarConfiguracionInicial();
       cargarDatosIniciales();
@@ -9571,7 +9581,7 @@ function renderEstadisticas(result) {
               document.getElementById('totalSaldos').textContent    = formatearMonto(totalSaldos);
             }
 
-            document.getElementById('fechaImpresion').textContent = 'Fecha: ' + formatearFecha(fecha);
+            document.getElementById('fechaImpresion').textContent = 'Fecha: ' + formatearFechaCompleta(fecha);
           }
         })
         .withFailureHandler(function(error) {
@@ -13829,7 +13839,7 @@ const NombresEs = (function() {
     // =========================================================
     // MOTOR DE IMPRESIÓN PARA CONTROL INTERNO
     // =========================================================
-    function abrirVistaImpresion(idElementoContenido, tituloDocumento) {
+    function abrirVistaImpresion(idElementoContenido, tituloDocumento, fechaCompleta) {
       var contenido = document.getElementById(idElementoContenido);
 
       if (!contenido) {
@@ -13856,7 +13866,7 @@ const NombresEs = (function() {
       function armarYAbrir() {
         var clonContenido = contenido.cloneNode(true);
         _svStripImpresionNodos(clonContenido);
-        var fechaStr = new Date().toLocaleDateString('es-AR');
+        var fechaStr = fechaCompleta ? formatearFechaCompleta(obtenerFechaHoy()) : new Date().toLocaleDateString('es-AR');
         var horaStr = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
         var tituloEsc = String(tituloDocumento || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         var fragmento =
@@ -13889,6 +13899,12 @@ const NombresEs = (function() {
       function go() {
         var clon = card.cloneNode(true);
         _svStripImpresionNodos(clon);
+        // Saldos de otra fecha: se aclara también qué día se imprimió
+        var hoy = obtenerFechaHoy();
+        var fechaEl = clon.querySelector('#fechaImpresion');
+        if (fechaEl && document.getElementById('fechaSaldos').value !== hoy) {
+          fechaEl.innerHTML = escapeHtml(fechaEl.textContent.replace('Fecha:', 'Saldos al:')) + '<br>Impreso el: ' + escapeHtml(formatearFechaCompleta(hoy));
+        }
         abrirVentanaImpresionSolVerde({
           tituloDocumento: 'Saldos Pendientes',
           cuerpoHtml: clon.outerHTML,
