@@ -948,11 +948,12 @@ var CONCEPTOS_CAJA = {
 
 // «OTROS PUESTOS»: transferencia que entra a la caja pero NO va a Facturación (es de otro puesto).
 var BANCO_OTROS_PUESTOS = 'OTROS PUESTOS';
+var OBS_DESDE_CAJA = 'Cargada desde Caja Diaria';
 var BANCOS_CAJA = ['Santander', 'Mercado Pago', 'Macro', BANCO_OTROS_PUESTOS];
 
 const CajaLineasRepository = {
   ENCABEZADOS: ['ID', 'CAJA_ID', 'SECCION', 'CONCEPTO', 'NOMBRE', 'BANCO', 'MONTO',
-                'TRANSFERENCIA_ID', 'TRANSF_PROPIA', 'USUARIO', 'TIMESTAMP'],
+                'TRANSFERENCIA_ID', 'TRANSF_PROPIA', 'USUARIO', 'TIMESTAMP', 'TOKEN'],
 
   getHoja: function() {
     const ss = getSpreadsheet();
@@ -981,7 +982,8 @@ const CajaLineasRepository = {
         banco: String(f[5] || ''),
         monto: Number(f[6]) || 0,
         transferenciaId: f[7] === '' || f[7] === null ? null : Number(f[7]),
-        transfPropia: String(f[8] || '') === 'SI'
+        transfPropia: String(f[8] || '') === 'SI',
+        token: String(f[11] || '')
       };
     }).filter(function(l) { return l.id > 0; });
   },
@@ -996,9 +998,12 @@ const CajaLineasRepository = {
 
   agregar: function(cajaId, l) {
     const id = this._siguienteId();
-    this.getHoja().appendRow([id, Number(cajaId), l.seccion, l.concepto, l.nombre || '', l.banco || '', l.monto,
+    const hoja = this.getHoja();
+    // Hojas creadas antes de existir la columna TOKEN
+    if (hoja.getLastColumn() < this.ENCABEZADOS.length) hoja.getRange(1, this.ENCABEZADOS.length).setValue('TOKEN');
+    hoja.appendRow([id, Number(cajaId), l.seccion, l.concepto, l.nombre || '', l.banco || '', l.monto,
       l.transferenciaId === null || l.transferenciaId === undefined ? '' : l.transferenciaId,
-      l.transfPropia ? 'SI' : '', Session.getActiveUser().getEmail(), new Date()]);
+      l.transfPropia ? 'SI' : '', Session.getActiveUser().getEmail(), new Date(), l.token || '']);
     return id;
   },
 
@@ -1066,7 +1071,7 @@ const CajaHojaService = {
         formato: 'HOJA',
         lineas: lineas.map(function(l) {
           return { id: l.id, seccion: l.seccion, concepto: l.concepto, nombre: l.nombre, banco: l.banco,
-                   monto: l.monto, transferenciaId: l.transferenciaId };
+                   monto: l.monto, transferenciaId: l.transferenciaId, token: l.token };
         }),
         automaticos: automaticos,
         resumen: this.resumen(caja, lineas, automaticos),
@@ -1103,11 +1108,15 @@ const CajaHojaService = {
              banco: d.concepto === 'TRANSFERENCIA' ? banco : '', monto: Math.round(monto * 100) / 100 };
   },
 
-  /** Busca una transferencia ya cargada con la misma fecha, cliente y monto. */
-  _transferenciaExistente: function(fecha, cliente, monto, excluirId) {
+  /**
+   * Busca una transferencia ya cargada con la misma fecha, cliente y monto.
+   * Se saltean las que ya están enlazadas a otra línea de la caja: si hay dos líneas
+   * iguales es porque fueron dos transferencias, y Facturación tiene que tener las dos.
+   */
+  _transferenciaExistente: function(fecha, cliente, monto, excluirIds) {
     const clave = normalizarString(cliente);
     return TransferenciasRepository.obtenerPorFecha(fecha).filter(function(t) {
-      return t.id !== excluirId && normalizarString(String(t.cliente || '')) === clave &&
+      return (excluirIds || []).indexOf(Number(t.id)) === -1 && normalizarString(String(t.cliente || '')) === clave &&
              Math.abs((Number(t.monto) || 0) - monto) < 0.5;
     })[0] || null;
   },
@@ -1117,7 +1126,7 @@ const CajaHojaService = {
    * Devuelve { transferenciaId, transfPropia } para guardar en la línea.
    * Con banco «OTROS PUESTOS» no se crea nada en Facturación.
    */
-  sincronizarTransferencia: function(caja, l, anterior) {
+  sincronizarTransferencia: function(caja, l, anterior, idsDeOtrasLineas) {
     // OTROS PUESTOS: solo vive en la caja. Si antes estaba en Facturación por esta línea, se quita de allí
     // (si la creó la caja y no está facturada); si era una que ya existía, solo se desenlaza.
     if (l.banco === BANCO_OTROS_PUESTOS) {
@@ -1134,10 +1143,11 @@ const CajaHojaService = {
       }
     }
     // Ya estaba cargada (por ejemplo, desde Escanear): se enlaza, no se duplica
-    const existente = this._transferenciaExistente(caja.fecha, l.nombre, l.monto, null);
-    if (existente) return { transferenciaId: existente.id, transfPropia: false };
+    const existente = this._transferenciaExistente(caja.fecha, l.nombre, l.monto, idsDeOtrasLineas);
+    // Si la había creado la caja y quedó suelta (corte a mitad del guardado), vuelve a ser suya
+    if (existente) return { transferenciaId: existente.id, transfPropia: String(existente.obs || '').indexOf(OBS_DESDE_CAJA) !== -1 };
     const r = TransferenciasRepository.agregarMultiples([{ fecha: caja.fecha, cliente: l.nombre, monto: l.monto, banco: l.banco,
-                                                          obs: 'Cargada desde Caja Diaria' }]);
+                                                          obs: OBS_DESDE_CAJA }]);
     if (r.errores && r.errores.length) throw new Error('No se pudo registrar en Facturación: ' + r.errores[0].error);
     return { transferenciaId: r.exitosos[0].id, transfPropia: true };
   },
@@ -1160,11 +1170,57 @@ function _cajaAbiertaOError(cajaId) {
 }
 
 /**
+ * Alta o edición de una línea, SIN candado ni recálculo: quien la llama ya tiene ambos.
+ *
+ * Un alta puede traer `token` (identificador único que pone la pantalla). Si ya existe una
+ * línea con ese token no se crea otra: así un doble Enter o un reintento por corte de
+ * conexión nunca duplica la línea ni su transferencia en Facturación.
+ */
+function _cajaGuardarLinea(caja, linea) {
+  const l = CajaHojaService.validar(linea);
+  const lineas = CajaLineasRepository.obtenerPorCaja(caja.id);
+  const token = String((linea && linea.token) || '').slice(0, 60);
+  let anterior = null;
+  if (linea && linea.id) {
+    anterior = lineas.filter(function(x) { return x.id === Number(linea.id); })[0] || null;
+    if (!anterior) throw new Error('Esa línea ya no existe.');
+    if (anterior.concepto !== l.concepto) throw new Error('No se puede cambiar el concepto de una línea.');
+  } else if (l.unico) {
+    anterior = lineas.filter(function(x) { return x.concepto === l.concepto; })[0] || null;
+  } else if (token && lineas.some(function(x) { return x.token === token; })) {
+    return; // ya se había guardado: es una repetición del mismo pedido
+  }
+
+  if (l.unico && !(l.monto > 0)) {
+    if (anterior) CajaLineasRepository.eliminar(anterior.fila);
+  } else {
+    let enlace = { transferenciaId: null, transfPropia: false };
+    if (l.concepto === 'TRANSFERENCIA') {
+      const deOtras = lineas.filter(function(x) { return x.transferenciaId && !(anterior && x.id === anterior.id); })
+                            .map(function(x) { return x.transferenciaId; });
+      enlace = CajaHojaService.sincronizarTransferencia(caja, l, anterior, deOtras);
+    }
+    const datos = Object.assign({}, l, enlace, { token: l.unico ? '' : token });
+    if (anterior) CajaLineasRepository.actualizar(anterior.fila, datos);
+    else CajaLineasRepository.agregar(caja.id, datos);
+  }
+  if (caja.formato !== 'HOJA') {
+    CajaDiariaRepository.actualizarFila(caja.id, { [CONFIG.COLS_CAJA_DIARIA.FORMATO]: 'HOJA' });
+    caja.formato = 'HOJA';
+  }
+}
+
+function _cajaQuitarLinea(linea) {
+  if (linea.concepto === 'TRANSFERENCIA') CajaHojaService.quitarTransferencia(linea);
+  CajaLineasRepository.eliminar(linea.fila);
+}
+
+/**
  * Guarda una línea de la caja (alta o edición). Para conceptos de un solo monto
  * (ventas, piso, vales, vacíos pagados) reemplaza el valor; en 0 lo quita.
  *
  * @param {number} cajaId
- * @param {{id?: number, concepto: string, nombre?: string, banco?: string, monto: number}} linea
+ * @param {{id?: number, token?: string, concepto: string, nombre?: string, banco?: string, monto: number}} linea
  * @returns {{success: boolean, caja?: Object, error?: string}}
  */
 function cajaLineaGuardar(cajaId, linea) {
@@ -1174,29 +1230,7 @@ function cajaLineaGuardar(cajaId, linea) {
     tengo = lock.tryLock(15000);
     if (!tengo) return { success: false, error: 'El sistema está ocupado. Probá de nuevo en unos segundos.' };
     const caja = _cajaAbiertaOError(cajaId);
-    const l = CajaHojaService.validar(linea);
-    const lineas = CajaLineasRepository.obtenerPorCaja(caja.id);
-    let anterior = null;
-    if (linea && linea.id) {
-      anterior = lineas.filter(function(x) { return x.id === Number(linea.id); })[0] || null;
-      if (!anterior) throw new Error('Esa línea ya no existe.');
-      if (anterior.concepto !== l.concepto) throw new Error('No se puede cambiar el concepto de una línea.');
-    } else if (l.unico) {
-      anterior = lineas.filter(function(x) { return x.concepto === l.concepto; })[0] || null;
-    }
-
-    if (l.unico && !(l.monto > 0)) {
-      if (anterior) CajaLineasRepository.eliminar(anterior.fila);
-    } else {
-      let enlace = { transferenciaId: null, transfPropia: false };
-      if (l.concepto === 'TRANSFERENCIA') enlace = CajaHojaService.sincronizarTransferencia(caja, l, anterior);
-      const datos = Object.assign({}, l, enlace);
-      if (anterior) CajaLineasRepository.actualizar(anterior.fila, datos);
-      else CajaLineasRepository.agregar(caja.id, datos);
-    }
-    if (caja.formato !== 'HOJA') {
-      CajaDiariaRepository.actualizarFila(caja.id, { [CONFIG.COLS_CAJA_DIARIA.FORMATO]: 'HOJA' });
-    }
+    _cajaGuardarLinea(caja, linea);
     SpreadsheetApp.flush();
     return { success: true, caja: CajaHojaService.hidratar(CajaDiariaRepository.obtenerPorId(caja.id)) };
   } catch (error) {
@@ -1216,10 +1250,82 @@ function cajaLineaEliminar(cajaId, lineaId) {
     const caja = _cajaAbiertaOError(cajaId);
     const linea = CajaLineasRepository.obtenerPorCaja(caja.id).filter(function(x) { return x.id === Number(lineaId); })[0];
     if (!linea) throw new Error('Esa línea ya no existe.');
-    if (linea.concepto === 'TRANSFERENCIA') CajaHojaService.quitarTransferencia(linea);
-    CajaLineasRepository.eliminar(linea.fila);
+    _cajaQuitarLinea(linea);
     SpreadsheetApp.flush();
     return { success: true, caja: CajaHojaService.hidratar(CajaDiariaRepository.obtenerPorId(caja.id)) };
+  } catch (error) {
+    return { success: false, error: error.message };
+  } finally {
+    if (tengo) lock.releaseLock();
+  }
+}
+
+/**
+ * Guarda en UNA llamada varias cargas de la caja, en orden (la pantalla las acumula y las
+ * manda en segundo plano). El candado se toma una vez y la caja se recalcula una sola vez.
+ *
+ * Cada carga tiene su propio resultado: si una falla, las demás se guardan igual.
+ * Repetir la misma llamada es seguro (altas por token, edición y borrado idempotentes).
+ *
+ * @param {number} cajaId
+ * @param {Array<{token: string, fn: string, dato: *, linea?: Object}>} ops
+ * @returns {{success: boolean, ocupado?: boolean, resultados?: Array<{token: string, ok: boolean, error?: string}>, caja?: Object, error?: string}}
+ */
+function cajaProcesarCola(cajaId, ops) {
+  const lock = LockService.getScriptLock();
+  let tengo = false;
+  try {
+    tengo = lock.tryLock(15000);
+    if (!tengo) return { success: false, ocupado: true, error: 'El sistema está ocupado.' };
+    const C = CONFIG.COLS_CAJA_DIARIA;
+    let caja = null, errorCaja = '';
+    try { caja = _cajaAbiertaOError(cajaId); } catch (e) { errorCaja = e.message; }
+
+    const monto = function(v) {
+      const m = Number(v);
+      if (!isFinite(m) || m < 0 || m > 1e10) throw new Error('El monto no es válido.');
+      return Math.round(m * 100) / 100;
+    };
+    const resultados = (Array.isArray(ops) ? ops : []).slice(0, 50).map(function(op) {
+      try {
+        if (!caja) throw new Error(errorCaja);
+        switch (op.fn) {
+          case 'cajaLineaGuardar':
+            _cajaGuardarLinea(caja, Object.assign({}, op.dato, { token: op.token }));
+            break;
+          case 'cajaLineaEliminar': {
+            const linea = CajaLineasRepository.obtenerPorCaja(caja.id).filter(function(x) { return x.id === Number(op.dato); })[0];
+            // Los ID se reutilizan al borrar la última línea: se confirma que sea la misma
+            const e = op.linea;
+            const esLaMisma = linea && (!e || (linea.concepto === e.concepto && linea.nombre === e.nombre && Math.abs(linea.monto - Number(e.monto)) < 0.01));
+            if (esLaMisma) _cajaQuitarLinea(linea);
+            break;
+          }
+          case 'actualizarCajaInicial':
+            CajaDiariaRepository.actualizarFila(caja.id, { [C.CAJA_INICIAL]: monto(op.dato) });
+            break;
+          case 'actualizarCajaSiguiente':
+            CajaDiariaRepository.actualizarFila(caja.id, { [C.CAJA_SIGUIENTE]: monto(op.dato) });
+            break;
+          default:
+            throw new Error('Operación desconocida.');
+        }
+        return { token: op.token, ok: true };
+      } catch (error) {
+        return { token: op && op.token, ok: false, error: error.message };
+      }
+    });
+    SpreadsheetApp.flush();
+
+    let hidratada = null;
+    if (caja) {
+      try {
+        hidratada = CajaHojaService.hidratar(CajaDiariaRepository.obtenerPorId(caja.id));
+      } catch (e) {
+        Logger.log('cajaProcesarCola: guardado bien, pero falló el recálculo: ' + e.message);
+      }
+    }
+    return { success: true, resultados: resultados, caja: hidratada };
   } catch (error) {
     return { success: false, error: error.message };
   } finally {

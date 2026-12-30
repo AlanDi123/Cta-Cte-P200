@@ -291,6 +291,7 @@ function emitirFacturaElectronica(datosFactura) {
   var fechaCbte = '';
   var lock = null;
   var lockAdquirido = false;
+  var caePedido = false;
 
   try {
     datos = _normalizarDatosFactura(datosFactura);
@@ -417,6 +418,7 @@ function emitirFacturaElectronica(datosFactura) {
     }
 
     // ── Llamada a AFIP ───────────────────────────────────────────────────────
+    caePedido = true;
     var resultado = afipEmitirFacturaWrapper({
       cbteTipo:         datos.cbteTipo,
       clienteNombre:    datos.clienteNombre,
@@ -431,6 +433,12 @@ function emitirFacturaElectronica(datosFactura) {
     });
 
     if (!resultado.success) {
+      // Si no se sabe si ARCA llegó a autorizarla, queda señalada para que la cola
+      // de Facturas B no la vuelva a emitir sola
+      if (datosFactura.transferenciaId && _emisionDudosa(resultado.error)) {
+        try { _marcarRevisarArca(datosFactura.transferenciaId, true); } catch (eMarca) { /* no tapa el error original */ }
+        resultado.dudosa = true;
+      }
       try {
         encolarFacturaPendienteARCA({
           v: 1,
@@ -471,6 +479,21 @@ function emitirFacturaElectronica(datosFactura) {
     // reintenta, y si aun asi falla queda un registro DURABLE del CAE
     // huerfano, mas una marca estructurada para que la interfaz avise.
     // ═══════════════════════════════════════════════════════════════════════
+
+    // ── Marcar la transferencia como facturada, YA y dentro del candado ─────
+    // Antes lo hacía la pantalla con otra llamada: si se cortaba en el medio, la
+    // transferencia seguía «pendiente» y se podía facturar dos veces.
+    var errorMarcar = '';
+    if (datosFactura.transferenciaId) {
+      try {
+        conRetry(function() {
+          if (!TransferenciasRepository.marcarFacturada(datosFactura.transferenciaId)) throw new Error('no se encontró la transferencia');
+        }, { contexto: 'FACT.marcarFacturada', maxIntentos: 3 });
+      } catch (eMarcar) {
+        errorMarcar = eMarcar.message || String(eMarcar);
+        Logger.log('[FACT] CAE emitido, transferencia sin marcar: ' + errorMarcar);
+      }
+    }
 
     // ── Stock: su fallo no debe impedir el guardado del comprobante ─────────
     var errorStock = '';
@@ -546,6 +569,10 @@ function emitirFacturaElectronica(datosFactura) {
     } else if (errorStock) {
       mensajeFront = mensajeFront + ' · Atención: no se pudo descontar el stock: ' + errorStock;
     }
+    if (errorMarcar) {
+      mensajeFront = mensajeFront + ' · Atención: la factura SE EMITIÓ pero la transferencia no quedó marcada como facturada (' +
+        errorMarcar + '). Márquela a mano; NO la vuelva a emitir.';
+    }
 
     return {
       success:    true,   // el CAE existe: informar lo contrario invitaria a duplicar
@@ -557,10 +584,11 @@ function emitirFacturaElectronica(datosFactura) {
       avisoFecha: avisoFecha,
       // Marca estructurada: la interfaz la usa para un aviso imposible de
       // pasar por alto, en lugar de depender de leer el texto del mensaje
-      requiereAtencion: errorGuardado ? 'CAE_SIN_GUARDAR' : undefined,
+      requiereAtencion: errorGuardado ? 'CAE_SIN_GUARDAR' : (errorMarcar ? 'TRANSFERENCIA_SIN_MARCAR' : undefined),
+      transferenciaSinMarcar: !!errorMarcar || undefined,
       errorGuardado:    errorGuardado || undefined,
       errorStock:       errorStock || undefined,
-      advertencia:      errorGuardado || errorStock || undefined
+      advertencia:      errorGuardado || errorMarcar || errorStock || undefined
     };
 
   } catch (error) {
@@ -586,13 +614,110 @@ function emitirFacturaElectronica(datosFactura) {
         });
       }
     } catch (ignore) { /* cola opcional */ }
-    return { success: false, error: 'Error al emitir o guardar el comprobante: ' + error.message };
+    if (caePedido && datosFactura.transferenciaId) {
+      try { _marcarRevisarArca(datosFactura.transferenciaId, true); } catch (eMarca) { /* no tapa el error original */ }
+    }
+    return { success: false, dudosa: caePedido || undefined, error: 'Error al emitir o guardar el comprobante: ' + error.message };
   } finally {
     // ANTI-DUPLICADOS: liberar el candado siempre, para no dejar el sistema
     // bloqueado si algo falla a mitad de camino.
     if (lockAdquirido && lock) {
       try { lock.releaseLock(); } catch (eLock) { /* nada más que hacer */ }
     }
+  }
+}
+
+// ── COLA DE FACTURAS B ─────────────────────────────────────────────────────
+
+/** Señal en OBS: hubo una emisión cuyo resultado no se conoce. No se reemite sola. */
+var MARCA_REVISAR_ARCA = '[REVISAR ARCA]';
+
+/**
+ * ¿El error deja la duda de si ARCA autorizó el comprobante?
+ * Un rechazo explícito o un HTTP 4xx no la dejan; un corte de comunicación sí.
+ */
+function _emisionDudosa(mensaje) {
+  var m = String(mensaje || '');
+  if (/HTTP 4(?!08)\d\d/.test(m)) return false;
+  return /Se cortó la comunicación con ARCA|Respuesta ARCA sin|no devolvió CAE/.test(m);
+}
+
+function _marcarRevisarArca(transferenciaId, poner) {
+  var t = TransferenciasRepository.buscarPorId(transferenciaId);
+  if (!t) return;
+  var obs = String(t.obs || '');
+  var tiene = obs.indexOf(MARCA_REVISAR_ARCA) !== -1;
+  if (poner === tiene) return;
+  TransferenciasRepository.actualizar(transferenciaId, {
+    obs: poner ? (obs ? obs + ' | ' : '') + MARCA_REVISAR_ARCA
+               : obs.replace(' | ' + MARCA_REVISAR_ARCA, '').replace(MARCA_REVISAR_ARCA, '')
+  });
+  SpreadsheetApp.flush();
+}
+
+/**
+ * Emite la Factura B de UNA transferencia pendiente. La pantalla la llama de a una.
+ *
+ * Todo se decide acá con los datos actuales de la hoja, no con lo que mande la pantalla:
+ * si ya está facturada, si el cliente es de Factura A o si hubo una emisión sin confirmar,
+ * no se emite nada.
+ *
+ * Antes de emitir se deja la marca MARCA_REVISAR_ARCA y se quita al conocer el resultado:
+ * si la ejecución se corta en el medio, la marca queda y no se reemite sola.
+ *
+ * @param {number} transferenciaId
+ * @returns {{success: boolean, omitida?: boolean, yaFacturada?: boolean, esA?: boolean, dudosa?: boolean, error?: string}}
+ */
+function facturarTransferenciaB(transferenciaId) {
+  try {
+    var id = Number(transferenciaId);
+    var t = TransferenciasRepository.buscarPorId(id);
+    if (!t) return { success: false, omitida: true, error: 'La transferencia ya no existe.' };
+    if (t.facturada) return { success: false, omitida: true, yaFacturada: true, error: 'Ya estaba facturada.' };
+
+    var cliente = ClientesRepository.buscarPorNombre(t.cliente);
+    var condicionActual = cliente ? cliente.condicionFiscal : t.condicion;
+    var tipo = String(t.tipoFactura || '').toUpperCase();
+    if (tipo === 'A' || _tipoFacturaPorCondicion(condicionActual) === 'A') {
+      if (tipo !== 'A') TransferenciasRepository.fijarCondicion(id, condicionActual);
+      return { success: false, omitida: true, esA: true, error: 'Corresponde Factura A (' + condicionActual + '): queda para hacerla a mano.' };
+    }
+    if (tipo !== 'B' && tipo !== 'CONSUMIDOR FINAL') {
+      return { success: false, omitida: true, error: 'No tiene tipo de factura definido.' };
+    }
+    if (String(t.obs || '').indexOf(MARCA_REVISAR_ARCA) !== -1) {
+      return { success: false, omitida: true, dudosa: true,
+               error: 'Una emisión anterior no se confirmó. Revise el Historial ARCA antes de facturarla.' };
+    }
+    var total = Number(t.monto) || 0;
+    if (!(total > 0)) return { success: false, omitida: true, error: 'El importe no es válido.' };
+
+    // El monto transferido es el TOTAL con IVA incluido
+    var ivaPct = parseFloat(PropertiesService.getScriptProperties().getProperty('IVA_PORCENTAJE') || '10.5') / 100;
+    var neto = Math.round((total / (1 + ivaPct)) * 100) / 100;
+
+    _marcarRevisarArca(id, true);
+    var r = emitirFacturaElectronica({
+      transferenciaId:    id,
+      cbteTipo:           6,
+      clienteNombre:      t.cliente || 'CONSUMIDOR FINAL',
+      clienteRazonSocial: (cliente && cliente.razonSocial) || t.cliente || 'CONSUMIDOR FINAL',
+      clienteDomicilio:   (cliente && cliente.domicilioFiscal) || '',
+      clienteCuit:        (cliente && cliente.cuit) || '',
+      clienteCondicion:   'CF',
+      importeNeto:        neto,
+      detalle:            [{ descripcion: 'Venta de Productos', cantidad: 1, precioUnitario: neto }],
+      fechaTransferencia: t.fecha || null
+    });
+    var dudosa = !r.success && (r.dudosa || _emisionDudosa(r.error));
+    // Emitida pero sin marcar como facturada: la señal se deja, para que no se repita
+    if (!dudosa && !r.transferenciaSinMarcar) {
+      try { _marcarRevisarArca(id, false); } catch (e) { Logger.log('[FACT B] No se pudo quitar la marca: ' + e.message); }
+    }
+    return Object.assign({}, r, { dudosa: dudosa || undefined });
+  } catch (error) {
+    Logger.log('[FACT B] ' + error.message);
+    return { success: false, dudosa: true, error: error.message };
   }
 }
 

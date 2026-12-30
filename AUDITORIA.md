@@ -684,6 +684,44 @@ pantalla se redibujaba y borraba el «✓ Guardado», así que no se veía la co
 
 ---
 
+## 7-decies. Caja Diaria en segundo plano y cola de Facturas B
+
+**Caja Diaria**
+
+- **Qué pasaba:** cada carga esperaba al servidor y después se redibujaba toda la hoja. Se perdía lo que
+  se estaba escribiendo, y un segundo Enter durante la espera mandaba la misma transferencia otra vez.
+- **Ahora:** la línea aparece al instante, el formulario queda vacío y se sigue cargando. Las cargas van a una
+  cola guardada en el equipo y se mandan de a una llamada por vez; lo acumulado viaja junto
+  (`cajaProcesarCola`). Solo se actualizan los totales y las listas, nunca los campos.
+- **Duplicados:** cada carga lleva un identificador único (columna nueva `TOKEN` en `CAJA_DIARIA_LINEAS`, se
+  agrega sola). Si llega dos veces, el servidor la guarda una sola. Si se carga otra con el mismo cliente
+  y monto, pregunta si es una transferencia distinta; con «sí», quedan las dos, también en Facturación.
+- **Cortes:** se reintenta solo cuatro veces. Lo que no se pudo guardar queda en rojo con reintentar o
+  descartar, no suma, y no deja cerrar la caja.
+
+**Facturación y transferencias → «Facturar solo las B»**
+
+- Muestra las B pendientes (del mes filtrado, o de todos) con cantidad y total; se puede destildar
+  cualquiera. Las emite de a una, de la más vieja a la más nueva. Las A no se tocan.
+- El servidor decide con los datos actuales de la planilla (`facturarTransferenciaB`): si ya está facturada o el
+  cliente pasó a Responsable Inscripto o Monotributo, la saltea.
+- Se detiene si no se sabe si ARCA autorizó una factura, si algo quedó sin registrar o si fallan dos seguidas.
+  La dudosa queda con `[REVISAR ARCA]` en observaciones: la cola no la reemite y a mano pide confirmación.
+- **Corregido de paso, vale también para las facturas a mano:** la transferencia se marca como facturada en el
+  servidor apenas sale el CAE. Antes lo hacía la pantalla con otra llamada y, si se cortaba, la
+  transferencia seguía pendiente y se podía facturar dos veces.
+- **También corregido:** cambiar el cliente de una transferencia ahora recalcula si es A o B.
+
+| Prueba | Resultado |
+|---|---|
+| Servidor (`.gs` reales, hojas y ARCA simuladas) | **27/27**. Quitando cada una de 7 protecciones, las pruebas fallan. |
+| Pantalla de punta a punta (PC / celular) | **40/40 · 40/40** |
+| OTROS PUESTOS y Enter-Enter (repetidas) | **11/11** servidor, **18/18 · 18/18** pantalla |
+
+No se emitió ninguna factura real.
+
+---
+
 ## 8. Cómo se verificó
 
 Apps Script no se ejecuta en el contenedor de desarrollo, así que la comprobación fue en capas:
@@ -730,3 +768,7 @@ Apps Script no se ejecuta en el contenedor de desarrollo, así que la comprobaci
     Facturación y transferencias, pero sí suma en la caja.
 22. **Caja Diaria:** cargar cliente y monto, ir al banco con Tab, Enter para elegirlo y Enter de nuevo
     para guardar.
+23. **Caja Diaria:** cargar varias transferencias seguidas sin esperar, comprobar que ninguna falta ni se
+    repite, y ver las mismas en Facturación.
+24. **Facturar solo las B:** la primera vez, dejar tildada **una sola** y revisar en el Historial ARCA el importe
+    y la fecha antes de emitir el resto.
